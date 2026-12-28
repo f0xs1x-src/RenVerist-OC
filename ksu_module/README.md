@@ -1,4 +1,4 @@
-# OC MT6789 (Samsung G99 / One UI 9) - module folder
+# RenVerist (Samsung G99 / One UI 9) - module folder
 
 This folder is what gets zipped into the KernelSU module. It carries an
 unpatched `oc_mt6789.ko`; the CRC and `vermagic` patch happens on the phone.

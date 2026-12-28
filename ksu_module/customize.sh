@@ -14,7 +14,7 @@ oc_state_init
 
 oc_say() { ui_print "- $*"; }
 oc_load_profile "$DEVICE_PROFILE" || abort "Missing config/device_profile.prop"
-ui_print "- OC MT6789 (Samsung G99, Kernel 6.12)"
+ui_print "- RenVerist (Samsung G99, Kernel 6.12)"
 
 if ! oc_check_target; then
     abort "Unsupported device or One UI version"

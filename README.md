@@ -1,4 +1,4 @@
-# OC MT6789 for Samsung G99 devices (One UI 9)
+# RenVerist for Samsung G99 devices (One UI 9)
 
 A KernelSU module that overclocks the GPU and CPU of Samsung phones built on
 MediaTek MT6789 (Helio G99) with One UI 9 and Linux 6.12. Clocks change live

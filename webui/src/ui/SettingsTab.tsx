@@ -10,7 +10,7 @@ export function SettingsTab() {
 
   const openDocs = () => {
     openModal(
-      "OC MT6789 Documentation",
+      "RenVerist Documentation",
       "GPU voltage is always automatic and follows your chip's AVS trim. The CPU little-cluster voltage is derived and written once per 100 MHz step (one-shot); there is no persistent voltage writer. A new clock is saved to the config only after it applied successfully."
     );
   };
@@ -18,15 +18,15 @@ export function SettingsTab() {
   const openAbout = () => {
     const infoVer = device.ready ? "v" + device.version : "-";
     openModal(
-      "About OC MT6789",
-      `Module: oc_mt6789_g99 (${infoVer}). WebUI for GPU/CPU clock & voltage control on MediaTek MT6789 through KernelSU Manager.`
+      "About RenVerist",
+      `Module: RenVerist (oc_mt6789_g99, ${infoVer}). WebUI for GPU/CPU clock & voltage control on MediaTek MT6789 through KernelSU Manager.`
     );
   };
 
   const openCoffee = () => {
     openModal(
       "Buy Me a Coffee",
-      "Thank you for using OC MT6789! You can add your own Saweria / BuyMeACoffee link in the #btnCoffee handler inside index.html."
+      "Thank you for using RenVerist! You can add your own Saweria / BuyMeACoffee link in the #btnCoffee handler inside index.html."
     );
   };
 
@@ -115,7 +115,7 @@ export function SettingsTab() {
             </div>
             <div class="menu-text">
               <b>About</b>
-              <span>About the OC MT6789 module</span>
+              <span>About the RenVerist module</span>
             </div>
           </button>
 

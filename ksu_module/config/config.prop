@@ -1,4 +1,4 @@
-# OC MT6789 auto-apply configuration (Samsung MT6789 / Helio G99).
+# RenVerist auto-apply configuration (Samsung MT6789 / Helio G99).
 #
 # Plain KEY=VALUE file (no spaces around '=', no quotes needed, integers only).
 # It is read by apply_oc.sh / service.sh as root and by the WebUI.

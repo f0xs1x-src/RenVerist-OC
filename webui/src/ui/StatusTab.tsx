@@ -18,7 +18,7 @@ export function StatusTab() {
       : state.live
         ? "Make sure the kernel module is installed correctly."
         : "Root access unavailable. Grant root permission to this WebUI in KernelSU Manager."
-    : "Reading sysfs parameters and MT6789 OC configuration.";
+    : "Reading sysfs parameters and RenVerist configuration.";
   const infoVer = ready ? "v" + state.version : "-";
   const infoRoot = ready ? (state.live ? "Granted" : "Denied") : "-";
   const infoBoot = ready
@@ -56,7 +56,7 @@ export function StatusTab() {
 
       <div class="card">
         <div class="chead"><h2>Module Info</h2></div>
-        <div class="info-row"><span class="k">Module Name</span><span class="v">oc_mt6789_g99</span></div>
+        <div class="info-row"><span class="k">Module Name</span><span class="v">RenVerist</span></div>
         <div class="info-row"><span class="k">Version</span><span class="v" id="infoVer">{infoVer}</span></div>
         <div class="info-row"><span class="k">SoC Target</span><span class="v">MediaTek MT6789 (Helio G99)</span></div>
         <div class="info-row"><span class="k">Root Access</span><span class="v" id="infoRoot">{infoRoot}</span></div>

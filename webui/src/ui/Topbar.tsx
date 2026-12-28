@@ -14,7 +14,7 @@ export function Topbar() {
   return (
     <header class="topbar">
       <div class="topbar-title">
-        <h1>OC MT6789</h1>
+        <h1>RenVerist</h1>
         <span id="devline">{devline}</span>
       </div>
       <button
