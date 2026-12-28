@@ -112,9 +112,9 @@ Hasil di HP uji:
 | 1.2 GHz | 85625 (856.25 mV) | stabil, 60 s WebGL (diuji di 85000) |
 | 1.3 GHz | 90625 (906.25 mV) | stabil, 30 s WebGL (diuji di 90000) |
 | 1.4 GHz | 95625 (956.25 mV) | stabil, 60 s WebGL, `vgpu=956250`, AP 46.5 -> 49.9 C |
-| 1.5 GHz | 100000 (1000.00 mV) | 20 s WebGL, tanpa fault |
-| 1.6 GHz | 100000 (1000.00 mV) | 20 s WebGL, tanpa fault |
-| 1.65 GHz | 100000 (1000.00 mV) | batas atas aman, tanpa fault |
+| 1.5 GHz | 100000 (1000.00 mV) | 20 s WebGL singkat, tanpa fault (belum diuji ulang panjang) |
+| 1.6 GHz | 100000 (1000.00 mV) | stabil: WebGL Aquarium 20.000 ikan, 22 fps, GPU 1600 MHz terus 180 s, baterai 39.6-40.3 C; + CPU 2.1/2.3 GHz 180 s `yes` + Aquarium, tanpa fault |
+| 1.65 GHz | 100000 (1000.00 mV) | batas atas yang diekspos, belum diuji sustained |
 | 1.7 GHz | ditolak helper | manual 1.7 GHz memicu Mali job fault `0x4002` + GPU reset |
 
 Model linear butuh 100625 untuk 1.5 GHz, jadi mulai 1.5 GHz sampai batas aman
@@ -123,6 +123,12 @@ Model linear butuh 100625 untuk 1.5 GHz, jadi mulai 1.5 GHz sampai batas aman
 1293750 uV, tetapi menaikkan batas itu butuh rebuild atau patch driver GPU.
 Manual 1.7 GHz pernah diuji dan memicu Mali job fault `0x4002` + GPU reset,
 jadi helper menolak target di atas 1.65 GHz.
+
+Jangan gabung GPU 1.5/1.6 GHz dengan CPU 2.4/2.5 GHz di unit uji: kombinasi
+2400/2500 + GPU 1600 @100000 hard-reset sekitar 7 detik setelah apply GPU,
+tanpa panic/Mali fault di log (`Last boot reason: reboot`). Pasangan tinggi
+yang lolos uji: CPU 2100/2300 + GPU 1600 (Aquarium 20.000 ikan + soak CPU
+8 thread, lihat bagian fix di bawah).
 
 ### Cek voltase langsung
 
@@ -149,6 +155,9 @@ diturunkan dari baris 1 dan 3 LUT chip; big di-pin ke 77500 (stock).
 | 2.3 little / 2.5 big | 91250 (912.5 mV) / 77500 (762.5 mV) | 60 s all-core, bertahan sampai AP ~50 C |
 | 2.4 little / 2.5 big | 93750 (937.5 mV) / 77500 | 60 s all-core, bertahan sampai AP ~50 C |
 | 2.4 / 2.5, soak 8 core 30 s | vproc11 = 937500 | thermal menurunkan ke 1.9/2.1 GHz di AP ~47 C, tanpa freeze |
+| 2.4 / 2.5, soak 8 core 150 s (modul baru) | little 93750 / big 77500 | stabil tanpa reboot, baterai ~39.5-39.8 C |
+| 2.4 / 2.5 + GPU 1.6 GHz | little 93750 / big 77500 | hard-reset ~7 s setelah apply GPU (lihat peringatan GPU) |
+| 2.1 / 2.3 + GPU 1.6 GHz | little 85625 / big 77500 | stabil: 180 s Aquarium 20.000 ikan, 180 s soak 8 thread, 180 s gabungan; baterai 39.6-40.4 C |
 | 2.5 little | 96875 (vproc11 = 968750) | sampai 2.5 GHz beberapa detik, lalu turun ke 1.9 GHz |
 | 2.6 little (lompatan 2.0 -> 2.6, 6 step) | 99375 | sampai 2.6 GHz, cap 1.9 GHz yang sama, tanpa crash |
 | 2.6 big | LUT big 77500 | hard reset |
@@ -242,6 +251,45 @@ Kalau cluster tetap turun ke 1.9/2.1 padahal `qos_max_agg` >= clock OC dan
 `lut0 == table0`, batasnya ada di firmware (MCUPM/EEM) dan tidak bisa diperbaiki
 dari modul ini. Kirim output `cpu_limits` + `dmesg | grep oc_mt6789`.
 
+
+## Fix: hidden MAX QoS request mengunci cluster di 1.9 / 2.1 GHz (rev 3)
+
+Gejala: setelah top row dinaikkan, `scaling_max_freq` dan `policy->max`
+kadang terlihat benar, tetapi cluster tetap mentok di row1 (1.9/2.1 GHz).
+Penyebab: request MAX QoS tersembunyi (bukan `policy->max_freq_req`) masih
+duduk di nilai lama antara row1 dan target OC. Aggregate QoS mengembalikan
+row1, sehingga `policy->max` sendiri tidak terlihat stale dan pengecekan lama
+(`oc_cap_is_stale(policy->max, ...)`) tidak mendeteksinya.
+
+Perbaikan di `overclock_mt6789.c`:
+
+- `oc_qos_has_stale_max()` memeriksa seluruh list
+  `policy->constraints.max_freq` di bawah `pm_qos_lock`.
+- `oc_qos_lift_hidden_stale()` memindahkan request tersembunyi yang berada
+  strictly di `(row1, target)` ke target OC, memperbarui aggregate dan
+  notifier hanya setelah unlock; `oc_qos_lift_stale()` menangani request milik
+  policy lewat `freq_qos_update_request()`.
+- Guardian dan jalur apply memanggil `cpufreq_update_limits()` setelah uplift.
+- Request pada row asli (`<= row1`, misalnya lock user atau thermal) tidak
+  disentuh; nilai di luar band `(row1, target)` juga tidak.
+  `CPU_GUARD_FORCE_MAX=1` tetap memakai fallback lama, dan
+  `CPU_GUARD_STALE_TOP=0` mematikan perilaku ini.
+
+Bukti uji di A07 (modul build `1.0.0-test3-ecf20d0d`):
+
+- Injector hidden-QoS deterministik: guard on/off lolos; lock user di row1
+  dihormati; request di stock top diperbaiki otomatis.
+- CPU-only 2100000/2300000 dan 2400000/2500000: soak 8 thread 150-180 s,
+  permintaan max tetap di OC top.
+- GPU-only 1600000: Chrome WebGL Aquarium 20.000 ikan, 22 fps, 180 s, GPU
+  terlihat di 1600 MHz, tanpa reset.
+- Gabungan 2100000/2300000 + GPU 1600000: 180 s 8 thread `yes` + Aquarium,
+  lalu 180 s CPU-only soak; tanpa reset, baterai 39.6-40.4 C, tidak ada error
+  Mali di dmesg.
+- 13:37 crash: CPU 2400000/2500000 + GPU 1600000 hard-reset ~7 s setelah apply
+  GPU. `/proc/last_kmsg` berakhir mendadak di uptime ~857.8 s, `Last boot
+  reason: reboot`, tanpa panic/Mali fault; suhu SoC ~68.8 C, baterai ~42 C.
+  Ini menunjukkan batas power/PMIC, bukan bug QoS. Hindari kombinasi tersebut.
 
 ## Catatan v1.2.0 (audit)
 

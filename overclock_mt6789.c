@@ -1019,12 +1019,15 @@ static int cpu_volt_offset_raw;
  */
 static unsigned int cpu_guard_force_max;
 /*
- * 1 (default): when a limit that is not a real table row caps policy->max
- * between the row under the top and the OC top (a request still sitting on the
- * old stock top: thermal cooling state 0, a kernel-manager write of the stock
- * max ...), lift policy->max to the OC top. Such a cap can only resolve to the
- * row below the top (1.9 / 2.1 GHz), never to a clock anyone asked for. Caps on
- * any real row (thermal throttling, a lock the user set) are left alone.
+ * 1 (default): lift a max-frequency QoS request that is not a real table row
+ * and sits between the row under the top and the OC top (a request still on
+ * the old stock top: thermal cooling state 0, a kernel-manager write of the
+ * stock max ...). Such a request resolves to the row below the top
+ * (1.9 / 2.1 GHz), so policy->max itself shows row1 and hides the stale value.
+ * The guardian therefore inspects the QoS list, moves such requests to the OC
+ * top and refreshes limits. Requests on real rows (<= row1, thermal throttling,
+ * a lock the user set) are left alone. This switch also gates the apply-time
+ * hidden-request follow. 0 = off.
  */
 static unsigned int cpu_guard_stale_top = 1;
 /*
@@ -1070,7 +1073,7 @@ MODULE_PARM_DESC(cpu_prime_volt_raw, "Explicit Prime idx0 LUT voltage raw mV*100
 module_param(cpu_opp_insert, uint, 0644);
 MODULE_PARM_DESC(cpu_opp_insert, "0=OC clock replaces the top row (default); 1=experimental: insert it as an extra row above the stock rows. Takes effect on the next stock->OC apply.");
 module_param(cpu_guard_stale_top, uint, 0644);
-MODULE_PARM_DESC(cpu_guard_stale_top, "1=lift a policy->max cap that sits between the row under the top and the OC top (stale request left on the old stock top, which would pin the cluster at 1.9/2.1 GHz); 0=off");
+MODULE_PARM_DESC(cpu_guard_stale_top, "1=lift max-QoS requests that sit strictly between the row under the top and the OC top (old stock top left in the QoS list, which resolves policy->max to row1 and pins the cluster at 1.9/2.1 GHz); 0=off");
 module_param(cpu_guard_force_max, uint, 0644);
 MODULE_PARM_DESC(cpu_guard_force_max, "0=let cpufreq/QoS own policy->max (userspace freq lock and thermal limits work); 1=legacy: force policy->max to the OC target every pass");
 module_param(cpu_volt_pin_nonlittle, uint, 0644);
@@ -1357,17 +1360,94 @@ static bool oc_cap_is_stale(unsigned int max, unsigned int row1, unsigned int ta
 	return row1 && max > row1 && max < target;
 }
 
+/*
+ * Return true if any max-frequency QoS request (our own or a hidden one) sits
+ * strictly between row1 and the OC top. Such a request is not a real table
+ * row, but when it is the minimum request cpufreq resolves policy->max to
+ * row1, so policy->max itself never looks stale.
+ *
+ * Walk the list under pm_qos_lock, mirroring pm_qos_update_target().
+ */
+static bool oc_qos_has_stale_max(struct cpufreq_policy *policy,
+				 unsigned int row1, unsigned int target)
+{
+	struct pm_qos_constraints *c;
+	struct freq_qos_request *req;
+	unsigned long flags;
+	bool found = false;
+
+	if (!policy || !row1 || row1 >= target || !oc_qos_hidden_ready())
+		return false;
+
+	c = &policy->constraints.max_freq;
+	flags = sym_raw_spin_lock_irqsave(sym_pm_qos_lock);
+	plist_for_each_entry(req, &c->list, pnode) {
+		if (oc_cap_is_stale((unsigned int)READ_ONCE(req->pnode.prio),
+				    row1, target)) {
+			found = true;
+			break;
+		}
+	}
+	sym_raw_spin_unlock_irqrestore(sym_pm_qos_lock, flags);
+	return found;
+}
+
+/*
+ * Lift every hidden max-frequency QoS request in the stale band to the OC top.
+ * Requests on real rows (<= row1) are left alone, and our own policy request is
+ * handled separately through freq_qos_update_request(). Mirrors
+ * pm_qos_update_target()'s PM_QOS_UPDATE_REQ path under pm_qos_lock; notifies
+ * only after unlock and only when the aggregate changed.
+ */
+static bool oc_qos_lift_hidden_stale(struct cpufreq_policy *policy,
+				     unsigned int row1, unsigned int target)
+{
+	struct pm_qos_constraints *c;
+	struct freq_qos_request *req, *tmp;
+	unsigned long flags;
+	s32 prev_value, curr_value;
+	bool changed = false;
+
+	if (!policy || !row1 || row1 >= target || target > (unsigned int)S32_MAX ||
+	    !oc_qos_hidden_ready())
+		return false;
+
+	c = &policy->constraints.max_freq;
+	flags = sym_raw_spin_lock_irqsave(sym_pm_qos_lock);
+	prev_value = oc_qos_aggregate(c);
+	plist_for_each_entry_safe(req, tmp, &c->list, pnode) {
+		if (req == policy->max_freq_req)
+			continue;
+		if (!oc_cap_is_stale((unsigned int)READ_ONCE(req->pnode.prio),
+				     row1, target))
+			continue;
+		sym_plist_del(&req->pnode, &c->list);
+		plist_node_init(&req->pnode, (int)target);
+		sym_plist_add(&req->pnode, &c->list);
+		changed = true;
+	}
+	curr_value = oc_qos_aggregate(c);
+	WRITE_ONCE(c->target_value, curr_value);
+	sym_raw_spin_unlock_irqrestore(sym_pm_qos_lock, flags);
+	if (prev_value != curr_value && c->notifiers)
+		sym_blocking_notifier_call_chain(c->notifiers,
+						 (unsigned long)curr_value, NULL);
+	return changed;
+}
+
 /* Move our own policy max request out of the stale band, via QoS. */
-static __nocfi void oc_qos_lift_stale(struct freq_qos_request *req,
+static __nocfi bool oc_qos_lift_stale(struct freq_qos_request *req,
 				      unsigned int row1, unsigned int target)
 {
 	int v;
 
 	if (!req || !sym_freq_qos_update_request)
-		return;
+		return false;
 	v = READ_ONCE(req->pnode.prio);
-	if (oc_cap_is_stale((unsigned int)v, row1, target))
-		sym_freq_qos_update_request(req, target);
+	if (!oc_cap_is_stale((unsigned int)v, row1, target))
+		return false;
+	sym_freq_qos_update_request(req, target);
+	return true;
 }
 
 /* Highest clocks that were ever validated per cluster; enforced here, not
@@ -1735,7 +1815,14 @@ static int patch_cluster_idx0(unsigned int rep_cpu, unsigned int target_khz,
 	/* Make the QoS requests agree, before the refresh our own removal queues. */
 	oc_qos_follow(policy->max_freq_req, old_cap, use_khz);
 	oc_qos_follow(policy->min_freq_req, old_cap, use_khz);
-	oc_qos_follow_hidden(policy, old_cap, use_khz);
+	if (cpu_guard_stale_top) {
+		unsigned int row1 = policy->freq_table ?
+				    policy->freq_table[1].frequency : 0;
+
+		oc_qos_follow_hidden(policy, old_cap, use_khz);
+		oc_qos_lift_hidden_stale(policy, row1, use_khz);
+		oc_qos_lift_stale(policy->max_freq_req, row1, use_khz);
+	}
 
 	freq_qos_remove_request(&qos_req);
 
@@ -2205,6 +2292,7 @@ static void guardian_check_one(unsigned int rep_cpu, unsigned int target_khz,
 	unsigned int min_khz, want_khz, row1 = 0;
 	bool ceiling_fixed = false;
 	bool stale_top = false;
+	bool max_fixed = false;
 
 	int policy_idx = cpu_policy_index(rep_cpu);
 	bool voltage_guard_active = false;
@@ -2270,7 +2358,8 @@ static void guardian_check_one(unsigned int rep_cpu, unsigned int target_khz,
 		if (!force && cpu_guard_stale_top && have_orig && target_khz &&
 		    policy->freq_table) {
 			row1 = policy->freq_table[1].frequency;
-			if (oc_cap_is_stale(policy->max, row1, want_khz)) {
+			if (oc_cap_is_stale(policy->max, row1, want_khz) ||
+			    oc_qos_has_stale_max(policy, row1, want_khz)) {
 				stale_top = true;
 				need = true;
 			}
@@ -2297,11 +2386,15 @@ static void guardian_check_one(unsigned int rep_cpu, unsigned int target_khz,
 			policy->max = want_khz;
 	}
 
-	/* Re-check under the lock: the cap may have moved since the fast path. */
-	if (stale_top && oc_cap_is_stale(policy->max, row1, want_khz))
+	/*
+	 * Re-check under the lock: the cap may have moved since the fast path.
+	 * Keep stale_top set even when policy->max resolves to row1, because the
+	 * stale request is still in the QoS list and is lifted below.
+	 */
+	if (stale_top && oc_cap_is_stale(policy->max, row1, want_khz)) {
 		policy->max = want_khz;
-	else
-		stale_top = false;
+		max_fixed = true;
+	}
 
 	if (requested_min) {
 		min_khz = requested_min;
@@ -2318,13 +2411,22 @@ static void guardian_check_one(unsigned int rep_cpu, unsigned int target_khz,
 	guardian_reassert_voltage(policy, rep_cpu);
 	up_write(&policy->rwsem);
 
-	/* Our own max request, if it is the one in the stale band (no lock held). */
-	if (stale_top)
-		oc_qos_lift_stale(policy->max_freq_req, row1, want_khz);
+	/*
+	 * Lift the stale QoS request(s), then let cpufreq recompute min/max from
+	 * its QoS requests (no policy or QoS lock held here).
+	 */
+	if (stale_top) {
+		bool lifted = false;
 
-	/* Let cpufreq recompute min/max from its QoS requests (no lock held). */
-	if (ceiling_fixed)
+		if (oc_qos_lift_hidden_stale(policy, row1, want_khz))
+			lifted = true;
+		if (oc_qos_lift_stale(policy->max_freq_req, row1, want_khz))
+			lifted = true;
+		if (lifted || max_fixed || ceiling_fixed)
+			oc_update_limits(rep_cpu);
+	} else if (ceiling_fixed) {
 		oc_update_limits(rep_cpu);
+	}
 
 	cpufreq_cpu_put(policy);
 }
