@@ -189,9 +189,11 @@ the same model, may stop earlier or later.
 - **Earlier "2.5/2.6 GHz drops to 1.9" result**: older builds lacked the hidden
   MAX-QoS fix below. Their guardian forced `policy->max`, but a stale stock-top
   request still resolved the cap to row 1 (1.9/2.1 GHz) after a few seconds of
-  load. That old result was not a sustained 2.6/2.5 GHz run. With the fix,
-  2.4/2.5 GHz holds for the CPU-only soak; 2.5/2.6 GHz little has not been
-  re-validated for sustained load, so keep it burst-only.
+  load. Short bursts, and benchmark runs such as AnTuTu, can still hit 2.6/2.5
+  and score high; what did not hold was a sustained all-core/CPU+GPU load at
+  those clocks. With the fix, 2.4/2.5 GHz holds for the CPU-only soak;
+  2.5/2.6 GHz little has not been re-validated for sustained load, so keep it
+  burst-only.
 - **Stale MAX QoS requests**: a request left strictly between the row below the top and the new OC top is now found in the full QoS list and moved to the OC top, even when `policy->max` itself looks fine because it resolved to row 1. Real caps at or below row 1 (thermal throttling, your own lock) are left alone. See `PORT_NOTES_MT6789.md` for details.
 - **Big 2.6 GHz** hard-resets the phone, so big stops at 2.5 GHz. The module's
   absolute CPU cap is 2.704 GHz.

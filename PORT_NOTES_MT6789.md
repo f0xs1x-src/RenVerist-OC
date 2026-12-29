@@ -307,10 +307,13 @@ dengan source sekarang:
   `cpufreq_update_limits()`. Saat top row digeser ke 2.6/2.5, batas lama itu
   resolve ke row1 1.9/2.1 GHz.
 - Catatan backup lama sendiri menulis little 2.5/2.6 hanya sampai beberapa
-  detik lalu turun ke 1.9 GHz, dan big 2.6 hard reset. Jadi "2.6/2.5 + 1.6
-  tanpa error" di modul lama bukan bukti clock 2.6/2.5 benar-benar bertahan;
-  setelah beberapa detik beban, CPU efektif kembali ke row1, mendekati pasangan
-  aman sekarang 2.1/2.3 + 1.6.
+  detik lalu turun ke 1.9 GHz, dan big 2.6 hard reset. Burst pendek dan
+  benchmark seperti AnTuTu tetap bisa mencapai 2.6/2.5 dan mencetak skor
+  tinggi karena bebannya pendek/bertahap; yang tidak bertahan adalah clock
+  2.6/2.5 pada beban all-core atau CPU+GPU kontinu. Jadi "2.6/2.5 + 1.6 tanpa
+  error" di modul lama bukan bukti clock 2.6/2.5 benar-benar bertahan; setelah
+  beberapa detik beban, CPU efektif kembali ke row1, mendekati pasangan aman
+  sekarang 2.1/2.3 + 1.6.
 - Tidak ada perbedaan voltase yang menjelaskan klaim itu: backup memakai
   `CPU_BIG_STOCK_VOLT_RAW=77500` sedangkan source sekarang `0` (menangkap stock
   cluster; di A07 hasilnya juga 77500), dan GPU 1.6 GHz di kedua versi di-clamp
