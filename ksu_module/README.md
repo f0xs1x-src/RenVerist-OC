@@ -1,4 +1,4 @@
-# RenVerist (Samsung G99 / One UI 9) - module folder
+# OC MT6789 (Samsung G99 / One UI 9) - module folder
 
 This folder is what gets zipped into the KernelSU module. It carries an
 unpatched `oc_mt6789.ko`; the CRC and `vermagic` patch happens on the phone.
@@ -10,21 +10,18 @@ Usage, defaults and limits are in the top-level `README.md`.
 |---|---|
 | `customize.sh` | Install-time device check and `.ko` patch |
 | `service.sh` | Boot-time loader (patch check, insmod, apply) |
-| `scripts/apply_oc.sh` | Applies the configured GPU/CPU profile |
-| `scripts/restore_oc.sh` | Puts GPU/CPU back to stock for this boot |
-| `scripts/gpu_auto_volt.sh` | Derives the GPU voltage per chip from the live signed OPP table (snapshot fallback) |
-| `scripts/verify.sh` | Status dump |
-| `scripts/selftest.sh` | Read-only checks, or apply + time + record |
+| `apply_oc.sh` | Applies the configured GPU/CPU profile |
+| `restore_oc.sh` | Puts GPU/CPU back to stock for this boot |
+| `gpu_auto_volt.sh` | Derives the GPU voltage for a clock |
+| `verify.sh` | Status dump |
 | `uninstall.sh` | Run on removal: restores stock, tries to unload the `.ko`, deletes every file the module made |
-| `scripts/oc_lib.sh` | Shared helpers, sourced only: loaded-build check, instance key, unload, device gate, `state/` path |
-| `state/` | Everything created at runtime: `applied_state`, `boot_attempts`, `flashed_kernel`, `installed_build`, `reboot_required`, `load.log`, `selftest.log`, `gpu_stock_*` |
+| `common.sh` | Shared helpers (loaded-build check, instance key, unload) |
 | `build_id` | Build id of the bundled `.ko`, written by the build |
-| `system/bin/kopatch` | Patches symbol CRCs and `vermagic` in the `.ko`. Also callable as `kopatch` when your setup mounts module `system/` folders (official KernelSU 3.0+ needs a metamodule for that); the scripts never depend on the mount |
-| `bin/` | kopatch C sources and Makefile (build only, not shipped in the zip) |
+| `bin/kopatch` | Patches symbol CRCs and `vermagic` in the `.ko` |
 | `config/config.prop` | Clocks, voltage options, boot behaviour |
 | `config/device_profile.prop` | Allowed models and One UI major |
-| `config/extra_crcs.map` | Optional per-firmware CRC overrides; empty for the shared G99 build |
-| `webroot/` | WebUI files, generated in CI from `webui/` (Preact + TypeScript + Vite, local offline fonts) |
+| `config/extra_crcs.map` | CRC overrides for symbols the phone cannot provide |
+| `webroot/` | The WebUI |
 
 ## Install
 
@@ -32,14 +29,9 @@ Usage, defaults and limits are in the top-level `README.md`.
 
 1. Checks the model (`SM-A075*`, plus the A15/A16/A17/A24 4G globs in
    `EXPECTED_MODELS`) and One UI major (`9`).
-2. Runs `system/bin/kopatch` on the bundled `.ko`, with CRCs read from
-   `/vendor/lib/modules` and `/vendor_dlkm/lib/modules`. The CRC values
-   compiled into the `.ko` are replaced, not compared against the device.
-   Optional entries in `config/extra_crcs.map` only fill in symbols the
-   harvest did not find; harvested values win. Non-critical symbols absent
-   from every stock module have their version entry disabled; critical
-   symbols in `config/critical_syms.map` can only come from the hardware
-   harvest and must be found there or install is refused.
+2. Runs `bin/kopatch` on the bundled `.ko`, with CRCs read from
+   `/vendor/lib/modules` and `/vendor_dlkm/lib/modules`, and
+   `config/extra_crcs.map` taking priority.
 3. Rewrites `vermagic` to the running `uname -r`.
 4. Saves the patched file in the module folder and records the kernel in
    `flashed_kernel`.
@@ -74,17 +66,13 @@ Apply into a no-op.
 To change what the check accepts, edit `config/device_profile.prop`:
 
 ```sh
-EXPECTED_MODELS="SM-A075* SM-A155* SM-A165* SM-A175* SM-A245*"
+EXPECTED_MODEL="SM-A075*"
+EXPECTED_MODELS="SM-A155* SM-A165* SM-A175* SM-A245*"
 EXPECTED_ONEUI_MAJOR="9"
 REQUIRE_ONEUI=1
 ```
 
-Edit `EXPECTED_MODELS` to restrict the module (for example to `SM-A075*`);
-an empty list rejects every model.
-
-These values exist only in `device_profile.prop`; `customize.sh` and `service.sh`
-share one check (`oc_check_target` in `scripts/oc_lib.sh`) and keep no defaults of their own.
-If the profile file is missing or has no `EXPECTED_MODELS`, the device is rejected.
+Empty `EXPECTED_MODELS` restricts the module to the A07 4G again.
 
 ## Boot
 
@@ -109,9 +97,9 @@ not rewrite the LUT.
 The WebUI calls the same scripts as boot:
 
 ```sh
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/apply_oc.sh gpu"
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/apply_oc.sh cpu"
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/restore_oc.sh [gpu|cpu]"
+su -c "sh /data/adb/modules/oc_mt6789_g99/apply_oc.sh gpu"
+su -c "sh /data/adb/modules/oc_mt6789_g99/apply_oc.sh cpu"
+su -c "sh /data/adb/modules/oc_mt6789_g99/restore_oc.sh [gpu|cpu]"
 ```
 
 With no argument `apply_oc.sh` follows the boot rules (`AUTO_APPLY`, `AUTO_GPU`,
@@ -120,7 +108,7 @@ works with boot apply off.
 
 ## Notes
 
-The module is force-loaded with rewritten symbol CRCs. A patched CRC does not
+The module is force-loaded with rewritten symbol CRCs. A matching CRC does not
 prove that kernel struct layouts match, so a different kernel build can crash or
-misbehave. Keep a way to recover, and delete `state/boot_attempts` to retry after the
+misbehave. Keep a way to recover, and delete `boot_attempts` to retry after the
 bootloop guard has stopped.

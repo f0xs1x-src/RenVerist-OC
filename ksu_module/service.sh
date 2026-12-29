@@ -4,46 +4,91 @@
 
 MODDIR=${0%/*}
 KO="$MODDIR/oc_mt6789.ko"
+KOPATCH="$MODDIR/bin/kopatch"
 CONFIG="$MODDIR/config/config.prop"
+LOG="$MODDIR/load.log"
+COUNT="$MODDIR/boot_attempts"
+FLASHED_FILE="$MODDIR/flashed_kernel"
 DEVICE_PROFILE="$MODDIR/config/device_profile.prop"
 EXTRA_CRCS="$MODDIR/config/extra_crcs.map"
-if [ ! -f "$MODDIR/scripts/oc_lib.sh" ]; then
-    mkdir -p "$MODDIR/state" 2>/dev/null
-    echo "$(date '+%Y-%m-%d %H:%M:%S') scripts/oc_lib.sh missing; not loading" >> "$MODDIR/state/load.log" 2>/dev/null
-    exit 1
-fi
-. "$MODDIR/scripts/oc_lib.sh"
-oc_state_init
-KOPATCH="$OC_KOPATCH"
-LOG="$OC_STATE_DIR/load.log"
-COUNT="$OC_STATE_DIR/boot_attempts"
-FLASHED_FILE="$OC_STATE_DIR/flashed_kernel"
+[ -f "$MODDIR/common.sh" ] && . "$MODDIR/common.sh"
+
+# Defaults; overridable by config/device_profile.prop
+EXPECTED_MODEL="SM-A075*"
+# Optional space-separated extra model globs (same MT6789/One UI 9 base).
+EXPECTED_MODELS=""
+EXPECTED_ONEUI_MAJOR="8.5"
+REQUIRE_ONEUI=1
+
+[ -f "$DEVICE_PROFILE" ] && . "$DEVICE_PROFILE"
+
+mkdir -p "$MODDIR" 2>/dev/null
 
 log() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG" 2>/dev/null
 }
-oc_say() { log "$*"; }
 
-oc_load_profile "$DEVICE_PROFILE" || exit 0
-
-
-PENDING="$OC_STATE_DIR/apply_pending"
-CRIT_ARGS="--critical $MODDIR/config/critical_syms.map"
-apply_profile() {
-    if [ -f "$MODDIR/scripts/apply_oc.sh" ]; then
-        if grep -q '^AUTO_APPLY=1' "$CONFIG" 2>/dev/null; then
-            date '+%s' > "$PENDING" 2>/dev/null
-            sync
-            ( sleep 180; rm -f "$PENDING" ) >/dev/null 2>&1 &
+getprop_first() {
+    for _p in "$@"; do
+        _v="$(getprop "$_p" 2>/dev/null)"
+        if [ -n "$_v" ]; then
+            echo "$_v"
+            return 0
         fi
-        sh "$MODDIR/scripts/apply_oc.sh" >> "$LOG" 2>&1
-        log "apply_oc.sh exit status $?"
+    done
+    return 1
+}
+
+check_target() {
+    MODEL="$(getprop_first ro.product.model ro.vendor.product.model ro.product.system.model)"
+    if [ -z "$MODEL" ]; then
+        log "device model property is empty"
+        return 1
+    fi
+    _model_ok=0
+    for _pat in $EXPECTED_MODELS $EXPECTED_MODEL; do
+        case "$MODEL" in
+            $_pat) _model_ok=1; break ;;
+        esac
+    done
+    if [ "$_model_ok" != "1" ]; then
+        log "unsupported device model: $MODEL"
+        return 1
+    fi
+
+    if [ "$REQUIRE_ONEUI" = "1" ]; then
+        ONEUI="$(getprop_first \
+            ro.build.version.oneui.release \
+            ro.build.version.oneui \
+            ro.system.build.version.oneui.release \
+            ro.system.build.version.oneui)"
+        if [ -z "$ONEUI" ]; then
+            log "One UI version property not found"
+            return 1
+        fi
+        case "$ONEUI" in
+            "$EXPECTED_ONEUI_MAJOR"*) ;;
+            *) log "unsupported One UI: $ONEUI (expected major $EXPECTED_ONEUI_MAJOR)"; return 1 ;;
+        esac
+    else
+        log "One UI version check disabled by config"
+    fi
+
+    return 0
+}
+
+apply_profile() {
+    if [ -f "$MODDIR/apply_oc.sh" ]; then
+        sh "$MODDIR/apply_oc.sh" >> "$LOG" 2>&1
     fi
 }
 
-
+# KernelSU/Magisk module flags.
 [ -f "$MODDIR/disable" ] && { log "disabled flag present"; exit 0; }
 if [ -f "$MODDIR/remove" ]; then
+    # Being removed: hand the hardware back and try to drop the kernel module.
+    # Files are deleted by uninstall.sh, not here, so undoing the removal in
+    # the manager does not leave an empty module behind.
     log "remove flag present; restoring stock"
     oc_try_unload || log "kernel module still loaded; a reboot clears it"
     exit 0
@@ -54,22 +99,20 @@ if [ ! -f "$KO" ]; then
     exit 0
 fi
 
-if ! oc_check_target; then
+if ! check_target; then
     exit 0
 fi
 
 CURRENT_KERNEL="$(uname -r)"
-if [ -f "$PENDING" ]; then
-    log "previous boot did not stay up 180 s after its automatic apply; AUTO_APPLY set to 0"
-    sed -i 's/^AUTO_APPLY=.*/AUTO_APPLY=0/' "$CONFIG" 2>/dev/null
-    rm -f "$PENDING"
-fi
 
 if [ "$(cat /proc/sys/kernel/modules_disabled 2>/dev/null)" != "0" ]; then
     log "modules_disabled is not 0"
     exit 0
 fi
 
+# Already loaded. /sys/module and the loaded code do not change until the
+# phone reboots, so after an update (or a soft reboot) the module in memory can
+# be an older build than the .ko on disk. Compare the two instead of assuming.
 if oc_is_loaded; then
     LOADED_BUILD="$(oc_loaded_build)"
     DISK_BUILD="$(oc_disk_build)"
@@ -77,15 +120,15 @@ if oc_is_loaded; then
         log "loaded build '${LOADED_BUILD:-?}' differs from installed '$DISK_BUILD'; trying to unload"
         if oc_try_unload; then
             log "old build unloaded; loading the installed one"
-            rm -f "$OC_STATE_DIR/applied_state" "$OC_STATE_DIR/reboot_required"
+            rm -f "$MODDIR/applied_state" "$MODDIR/reboot_required"
         else
             log "old build cannot be unloaded; reboot needed to run '$DISK_BUILD'"
-            printf 'loaded=%s installed=%s\n' "${LOADED_BUILD:-?}" "$DISK_BUILD" > "$OC_STATE_DIR/reboot_required"
+            printf 'loaded=%s installed=%s\n' "${LOADED_BUILD:-?}" "$DISK_BUILD" > "$MODDIR/reboot_required"
             apply_profile
             exit 0
         fi
     else
-        rm -f "$OC_STATE_DIR/reboot_required"
+        rm -f "$MODDIR/reboot_required"
         log "already loaded (build ${LOADED_BUILD:-?})"
         apply_profile
         exit 0
@@ -99,16 +142,15 @@ repatch_module() {
     fi
 
     rm -f "$KO.tmp"
+
     log "kernel changed; re-patching from current device modules"
     "$KOPATCH" patch "$KO" \
         --module-dir /vendor/lib/modules \
         --module-dir /vendor_dlkm/lib/modules \
         --extra-crcs "$EXTRA_CRCS" \
-        $CRIT_ARGS \
         --vermagic "$CURRENT_KERNEL" \
         --output "$KO.tmp" \
-        --strict \
-        --prune-missing >> "$LOG" 2>&1
+        --strict >> "$LOG" 2>&1
     rc=$?
 
     if [ "$rc" -eq 0 ] && [ -s "$KO.tmp" ]; then
@@ -125,6 +167,7 @@ repatch_module() {
 }
 
 FLASHED_KERNEL="$(cat "$FLASHED_FILE" 2>/dev/null)"
+
 if [ -z "$FLASHED_KERNEL" ] || [ "$FLASHED_KERNEL" != "$CURRENT_KERNEL" ]; then
     log "flashed_kernel='${FLASHED_KERNEL:-none}' current='$CURRENT_KERNEL'"
 
@@ -134,6 +177,7 @@ if [ -z "$FLASHED_KERNEL" ] || [ "$FLASHED_KERNEL" != "$CURRENT_KERNEL" ]; then
     fi
 fi
 
+# Wait for Android to finish booting.
 i=0
 while [ "$(getprop sys.boot_completed)" != "1" ] && [ "$i" -lt 90 ]; do
     sleep 2
@@ -144,12 +188,15 @@ if [ "$(getprop sys.boot_completed)" != "1" ]; then
     exit 0
 fi
 
+# Wait briefly for the MTK gpufreq interface.
 i=0
 while [ ! -e /proc/gpufreqv2/gpufreq_status ] && [ "$i" -lt 60 ]; do
     sleep 1
     i=$((i + 1))
 done
 [ -e /proc/gpufreqv2/gpufreq_status ] || log "warning: gpufreqv2 not present; loading anyway"
+
+# Bootloop guard: persist the attempt BEFORE insmod.
 attempts="$(cat "$COUNT" 2>/dev/null)"
 case "$attempts" in
     ''|*[!0-9]*) attempts=0 ;;
@@ -164,6 +211,7 @@ sync
 
 log "loading $KO (attempt $attempts; kernel $CURRENT_KERNEL)"
 chmod 0644 "$KO" 2>/dev/null
+
 insmod "$KO"
 rc=$?
 loader="insmod"
@@ -177,7 +225,9 @@ fi
 
 if [ "$rc" -eq 0 ] && oc_is_loaded; then
     log "loaded OK via $loader"
-    rm -f "$OC_STATE_DIR/applied_state" "$OC_STATE_DIR/reboot_required"
+    # Fresh module = stock tables. Force the first apply of this boot even if
+    # applied_state is left over from the previous boot.
+    rm -f "$MODDIR/applied_state" "$MODDIR/reboot_required"
     apply_profile
     sleep 10
     echo 0 > "$COUNT"
