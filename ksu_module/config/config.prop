@@ -84,9 +84,12 @@ GPU_STEP_DELAY_MS=300
 #   8-thread `yes` + Aquarium both stable, battery stayed at 39.6-40.4 C.
 #   CPU 2400/2500 alone passed a 150 s 8-thread soak, but 2400/2500 + GPU
 #   1.6 GHz hard-reset in about 7 s; use 2.1/2.3 for a high-clock GPU pairing.
-#   little 2500000 runs at the derived 96875 but the thermal/EEM policy drops
-#   the cluster to 1900000 under sustained load, so treat 2.5 as burst-only.
-#   little 2600000 (derived 99375) also runs briefly, but is not sustained.
+#   little 2500000 (derived 96875) / 2600000 (derived 99375): older builds
+#   reported these as burst because a stale MAX-QoS cap resolved to row1
+#   (1900000) under load; that was not sustained 2.5/2.6 GHz. With the hidden
+#   QoS fix, 2400000/2500000 (little/big) held a 150 s CPU-only soak, but
+#   little 2500000/2600000 has not been re-validated sustained, so keep it
+#   burst-only.
 #   big 2600000 caused a hard reset: vproc12 is EEM/MCUPM managed and the LUT
 #   voltage field does not drive it. Big stays at or below 2500000.
 #   Big 2800000 is impossible with this prebuilt .ko: its absolute CPU cap is

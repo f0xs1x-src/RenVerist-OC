@@ -186,8 +186,9 @@ export function OcTab() {
 
         <div class="hint">
           Little voltage is derived automatically and written once per 100 MHz step.
-          2.5/2.6 GHz run but thermal/EEM policy drops the cluster to 1.9 GHz under sustained load.
-          Big stays capped at 2.5 GHz.
+          For GPU 1.5/1.6 GHz use CPU 2.1/2.3 GHz on this unit; 2.4/2.5 GHz + high GPU
+          hit the power limit. Little 2.5/2.6 GHz has not been re-validated for sustained
+          load, so treat it as burst-only. Big stays capped at 2.5 GHz.
         </div>
 
         <div class="btns">

@@ -154,12 +154,12 @@ diturunkan dari baris 1 dan 3 LUT chip; big di-pin ke 77500 (stock).
 |---|---|---|
 | 2.3 little / 2.5 big | 91250 (912.5 mV) / 77500 (762.5 mV) | 60 s all-core, bertahan sampai AP ~50 C |
 | 2.4 little / 2.5 big | 93750 (937.5 mV) / 77500 | 60 s all-core, bertahan sampai AP ~50 C |
-| 2.4 / 2.5, soak 8 core 30 s | vproc11 = 937500 | thermal menurunkan ke 1.9/2.1 GHz di AP ~47 C, tanpa freeze |
-| 2.4 / 2.5, soak 8 core 150 s (modul baru) | little 93750 / big 77500 | stabil tanpa reboot, baterai ~39.5-39.8 C |
+| 2.4 / 2.5, soak 8 core 30 s (modul lama, sebelum fix hidden QoS) | vproc11 = 937500 | terlihat turun ke 1.9/2.1 GHz di AP ~47 C; cap ini sebagian berasal dari bug QoS lama |
+| 2.4 / 2.5, soak 8 core 150 s (modul baru) | little 93750 / big 77500 | tanpa reboot; cap tetap 2.4/2.5, baterai ~39.5-39.8 C |
 | 2.4 / 2.5 + GPU 1.6 GHz | little 93750 / big 77500 | hard-reset ~7 s setelah apply GPU (lihat peringatan GPU) |
 | 2.1 / 2.3 + GPU 1.6 GHz | little 85625 / big 77500 | stabil: 180 s Aquarium 20.000 ikan, 180 s soak 8 thread, 180 s gabungan; baterai 39.6-40.4 C |
-| 2.5 little | 96875 (vproc11 = 968750) | sampai 2.5 GHz beberapa detik, lalu turun ke 1.9 GHz |
-| 2.6 little (lompatan 2.0 -> 2.6, 6 step) | 99375 | sampai 2.6 GHz, cap 1.9 GHz yang sama, tanpa crash |
+| 2.5 little (modul lama, sebelum fix hidden QoS) | 96875 (vproc11 = 968750) | sampai 2.5 GHz beberapa detik, lalu turun ke 1.9 GHz; belum diuji ulang sustained di modul baru |
+| 2.6 little (lompatan 2.0 -> 2.6, 6 step; modul lama) | 99375 | sampai 2.6 GHz, cap 1.9 GHz yang sama, tanpa crash; belum diuji ulang sustained di modul baru |
 | 2.6 big | LUT big 77500 | hard reset |
 
 Satu kali tulis voltase little menaikkan `vproc11` dari 825000 ke 912500 saat
@@ -167,12 +167,15 @@ beban dan bertahan di soak all-core 60 detik. `vproc12` (big) tetap 762500:
 menulis field voltase LUT big tidak menggerakkan rail itu karena dikelola
 EEM/MCUPM.
 
-OPP teratas little (2.4 ke atas) berperilaku seperti boost OPP. Setelah
-beberapa detik beban multi-core, hardware/EEM menurunkan cluster ke baris stock
-1.9 GHz walaupun AP masih dingin (~42 C), sementara `scaling_max_freq` tetap di
-nilai yang diminta. Ini cap yang halus, bukan crash. Thermal policy juga mulai
-menurunkan cluster ke 1.9/2.1 GHz saat AP sudah hangat (sekitar 45 sampai
-50 C, tergantung ambient dan beban sebelumnya).
+Catatan lama "OPP little 2.4+ turun ke 1.9 GHz karena EEM/MCUPM" ternyata
+tercampur dengan bug hidden MAX QoS: request lama di batas stock (2.0/2.2 GHz)
+tetap ada di list QoS dan, setelah top row digeser, resolve ke row1 (1.9/2.1
+GHz). Modul lama hanya menimpa `policy->max` dari guardian tanpa memperbarui
+request itu. Setelah fix (`CPU_GUARD_STALE_TOP=1`), 2.4/2.5 GHz bertahan untuk
+soak CPU-only 150 s. Little 2.5/2.6 GHz belum divalidasi ulang untuk beban
+sustained di modul baru, jadi tetap anggap burst-only. Thermal policy yang asli
+tetap bisa menurunkan clock ke 1.9/2.1 GHz saat AP hangat (sekitar 45-50 C);
+request pada row asli itu sengaja tidak disentuh.
 
 Big 2.8 GHz tidak bisa: `MAX_OC_ABSOLUTE_KHZ` di `.ko` adalah `2704000`, jadi
 target di atasnya ditolak `-ERANGE` sebelum menyentuh hardware. Menaikkannya
@@ -290,6 +293,35 @@ Bukti uji di A07 (modul build `1.0.0-test3-ecf20d0d`):
   GPU. `/proc/last_kmsg` berakhir mendadak di uptime ~857.8 s, `Last boot
   reason: reboot`, tanpa panic/Mali fault; suhu SoC ~68.8 C, baterai ~42 C.
   Ini menunjukkan batas power/PMIC, bukan bug QoS. Hindari kombinasi tersebut.
+
+### Kenapa backup lama terasa stabil di 2.6/2.5 + GPU 1.6
+
+Perbandingan source backup (`YetAnotherG99OverclockingForOneUI-main`, v1.0.0)
+dengan source sekarang:
+
+- Backup lama belum punya penanganan hidden MAX QoS. `guardian_check_one()`
+  menimpa `policy->max` langsung tiap 250 ms, tetapi `policy->max_freq_req`
+  (request QoS milik policy) tetap di batas stock lama 2.0/2.2 GHz; modul lama
+  hanya memakai `freq_qos_add_request()` untuk quiesce dan tidak pernah
+  memanggil `freq_qos_update_request()` pada request itu maupun
+  `cpufreq_update_limits()`. Saat top row digeser ke 2.6/2.5, batas lama itu
+  resolve ke row1 1.9/2.1 GHz.
+- Catatan backup lama sendiri menulis little 2.5/2.6 hanya sampai beberapa
+  detik lalu turun ke 1.9 GHz, dan big 2.6 hard reset. Jadi "2.6/2.5 + 1.6
+  tanpa error" di modul lama bukan bukti clock 2.6/2.5 benar-benar bertahan;
+  setelah beberapa detik beban, CPU efektif kembali ke row1, mendekati pasangan
+  aman sekarang 2.1/2.3 + 1.6.
+- Tidak ada perbedaan voltase yang menjelaskan klaim itu: backup memakai
+  `CPU_BIG_STOCK_VOLT_RAW=77500` sedangkan source sekarang `0` (menangkap stock
+  cluster; di A07 hasilnya juga 77500), dan GPU 1.6 GHz di kedua versi di-clamp
+  ke 100000 raw (1.0 V). Perbedaan pentingnya adalah fix hidden QoS yang membuat
+  clock OC benar-benar ditahan, sehingga batas daya/PMIC asli baru terlihat.
+- Untuk membuktikan klaim lama diperlukan log lama yang menunjukkan
+  `scaling_cur_freq`/frekuensi hardware 2.6/2.5 kHz bertahan selama pengujian
+  tanpa turun ke row1. Backup yang ada tidak memuat log itu, dan dokumentasinya
+  justru mencatat penurunan ke 1.9 GHz. Di modul sekarang, 2.5/2.6 GHz little
+  belum diuji ulang sustained; batas yang teruji adalah 2.4/2.5 CPU-only dan
+  2.1/2.3 + GPU 1.6.
 
 ## Catatan v1.2.0 (audit)
 

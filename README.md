@@ -180,10 +180,18 @@ Everything here comes from one A07 unit. A different device, or another chip of
 the same model, may stop earlier or later.
 
 - **GPU 1.5 GHz and up** (to the 1.65 GHz limit) sit at the driver's 1.0 V ceiling. On the test unit, 1.6 GHz held 1600 MHz for 180 s of Chrome WebGL Aquarium with 20,000 fish (22 fps), and also survived 180 s of 8-thread CPU load plus Aquarium when the CPU was capped at 2.1/2.3 GHz. Do not pair GPU 1.5/1.6 GHz with CPU 2.4/2.5 GHz on this unit: that combination hard-reset about 7 s after the GPU apply, with no Mali fault or panic in the log. 1.7 GHz reaches the clock and then throws Mali job faults (`0x4002`) and resets the GPU, so it is not offered.
-- **Little 2.4 GHz and up** is burst speed. After a few seconds of heavy
-  all-core load the cluster drops back to 1.9 GHz, even when the SoC is cool.
-  That happens in firmware (EEM/MCUPM), below what this module can reach.
-  CPU 2.4/2.5 GHz alone passed a 150 s 8-thread soak, but for a high-clock GPU pairing on the test unit use CPU 2.1/2.3 GHz + GPU 1.6 GHz: that pairing passed CPU-only, GPU-only, and combined WebGL/CPU stress.
+- **High CPU + high GPU pairing**: CPU 2.4/2.5 GHz alone passed a 150 s
+  8-thread soak. Pairing it with GPU 1.5/1.6 GHz hard-reset this unit about 7 s
+  after the GPU apply, with no panic or Mali fault, so it looks like a
+  power/PMIC limit. For a high-clock GPU pairing on the test unit use CPU
+  2.1/2.3 GHz + GPU 1.6 GHz: that pairing passed CPU-only, GPU-only, and
+  combined WebGL/CPU stress.
+- **Earlier "2.5/2.6 GHz drops to 1.9" result**: older builds lacked the hidden
+  MAX-QoS fix below. Their guardian forced `policy->max`, but a stale stock-top
+  request still resolved the cap to row 1 (1.9/2.1 GHz) after a few seconds of
+  load. That old result was not a sustained 2.6/2.5 GHz run. With the fix,
+  2.4/2.5 GHz holds for the CPU-only soak; 2.5/2.6 GHz little has not been
+  re-validated for sustained load, so keep it burst-only.
 - **Stale MAX QoS requests**: a request left strictly between the row below the top and the new OC top is now found in the full QoS list and moved to the OC top, even when `policy->max` itself looks fine because it resolved to row 1. Real caps at or below row 1 (thermal throttling, your own lock) are left alone. See `PORT_NOTES_MT6789.md` for details.
 - **Big 2.6 GHz** hard-resets the phone, so big stops at 2.5 GHz. The module's
   absolute CPU cap is 2.704 GHz.
