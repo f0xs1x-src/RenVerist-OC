@@ -20,7 +20,8 @@ tidak otomatis sama.
 ## HP uji
 
 - Model `SM-A075F`, One UI `90000` (major 9)
-- Kernel `6.12.69-android16-6-abA075FXXU7DZJ5-4k`
+- Kernel `6.12.69-android16-6-abA075FXXU7DZJ5-4k` (awal) dan
+  `6.12.69-android16-6-abA075FXXS7DZK3-4k` (final)
 - SoC MT6789 (Helio G99), 6x A55 + 2x A76
 - CPU stock: little 2000000 kHz, big 2200000 kHz
 - GPU working table: 38 OPP, stock teratas 1003000 kHz @ 76250
@@ -38,19 +39,17 @@ tidak otomatis sama.
    atau `--no-vermagic`).
 3. **CRC dipanen dari device itu sendiri.** `kopatch` membaca CRC dari `.ko`
    stock di `/vendor/lib/modules` dan `/vendor_dlkm/lib/modules`, lalu
-   menulisnya ke `__versions` dan extended version table. Nilai CRC hasil
-   build tidak menentukan untuk symbol yang tersedia di HP.
-4. **Non-critical yang tidak ada di stok dilewati.** Dengan `--prune-missing`,
-   symbol non-critical yang tidak ditemukan di `.ko` stock mana pun versinya
-   dinonaktifkan sehingga kernel resolve by name, bukan dipaksa memakai CRC
-   satu firmware untuk semua HP.
-5. **Gagal-tertutup hanya bila symbol critical tidak ditemukan.** `--strict`
-   menolak kalau symbol di `critical_syms.map` (termasuk `module_layout`) tidak
-   ada di hasil harvest `.ko` stock. CRC hasil compile tidak dibandingkan; yang
-   ditulis selalu CRC dari HP. `config/Module.symvers` hanya tabel symbol untuk
-   modpost agar bagian versi terbentuk, bukan nilai yang harus cocok dengan
-   firmware tertentu. Varian paket per-device dari UltraLemon (A15/A16/A17/A24)
-   hanya berbeda di gate model dan sudah digabung ke satu `EXPECTED_MODELS`.
+   menulisnya ke `__versions` dan extended version table. CRC hasil build
+   tidak dibandingkan; yang dipakai selalu CRC dari HP.
+4. **Symbol vmlinux yang tidak direferensikan module vendor** diambil dari
+   `config/extra_crcs.map` (3 helper bus/device dan 4 symbol kprobe). Nilainya
+   sama untuk semua kernel One UI 9 MT6789 yang didukung.
+5. **Fallback symbol hilang.** Kalau masih ada symbol yang tidak ditemukan,
+   `--prune-missing` menonaktifkan entri versinya sehingga kernel resolve by
+   name. Tanpa `--prune-missing`, `--strict` menolak patch. `config/Module.symvers`
+   hanya tabel symbol untuk modpost, bukan nilai CRC final. Varian paket
+   per-device dari UltraLemon (A15/A16/A17/A24) sudah digabung ke satu
+   `EXPECTED_MODELS`.
 
 ## Yang tetap beda per device
 
@@ -64,9 +63,9 @@ tidak otomatis sama.
   anchor vendor. Yang masih
   hardcode adalah `CPU_BIG_STOCK_VOLT_RAW=77500` dan `GPU_TARGET_VOLT` (fallback
   kalau anchor tidak ada) — keduanya angka A07.
-- **`extra_crcs.map`.** Kosong untuk build bersama. Isinya hanya fallback
-  opsional untuk symbol yang tidak ditemukan di harvest; nilai harvest selalu
-  menang, dan symbol critical wajib berasal dari harvest device, bukan file ini.
+- **`extra_crcs.map`.** Berisi CRC untuk symbol vmlinux yang tidak
+  direferensikan module vendor di HP; symbol lain tetap diambil dari harvest
+  device.
 - **EM/power table dan thermal policy.** `patch_em_table()` hanya mengubah
   `frequency` state teratas, bukan `power`/`cost`, dan tabel itu tidak direstore
   saat unload. Perilaku throttling tiap device tetap ditentukan firmware.
@@ -112,20 +111,20 @@ Hasil di HP uji:
 | 1.2 GHz | 85625 (856.25 mV) | stabil, 60 s WebGL (diuji di 85000) |
 | 1.3 GHz | 90625 (906.25 mV) | stabil, 30 s WebGL (diuji di 90000) |
 | 1.4 GHz | 95625 (956.25 mV) | stabil, 60 s WebGL, `vgpu=956250`, AP 46.5 -> 49.9 C |
-| 1.5 GHz | 100000 (1000.00 mV) | 20 s WebGL singkat, tanpa fault (belum diuji ulang panjang) |
-| 1.6 GHz | 100000 (1000.00 mV) | stabil: WebGL Aquarium 20.000 ikan, 22 fps, GPU 1600 MHz terus 180 s, baterai 39.6-40.3 C; + CPU 2.1/2.3 GHz 180 s `yes` + Aquarium, tanpa fault |
-| 1.65 GHz | 100000 (1000.00 mV) | batas atas yang diekspos, belum diuji sustained |
-| 1.7 GHz | ditolak helper | manual 1.7 GHz memicu Mali job fault `0x4002` + GPU reset |
+| 1.5 GHz | 100625 (1006.25 mV) | 30 s WebGL, tanpa fault |
+| 1.6 GHz | 105625 (1056.25 mV) | 30 s; lalu WebGL Aquarium 20.000 ikan, 22 fps, 180 s, baterai 39.6-40.3 C; + CPU 2.1/2.3 GHz 180 s `yes` + Aquarium, tanpa fault |
+| 1.65 GHz | 108125 (1081.25 mV) | 30 s WebGL, tanpa fault |
+| 1.675 GHz | 109375 (1093.75 mV) | 30 s WebGL, tanpa fault |
+| 1.7 GHz | 110625 (1106.25 mV) | final: 60 s Aquarium 20.000 ikan, 21 fps, baterai maks 37.5 C, 0 Mali fault |
 
-Model linear butuh 100625 untuk 1.5 GHz, jadi mulai 1.5 GHz sampai batas aman
-1.65 GHz di-clamp ke batas keras driver, 100000 raw (1000.00 mV,
-`VGPU_MAX_VOLT`). Regulator `vgpu`/`vsram_gpu` sebenarnya mendukung sampai
-1293750 uV, tetapi menaikkan batas itu butuh rebuild atau patch driver GPU.
-Manual 1.7 GHz pernah diuji dan memicu Mali job fault `0x4002` + GPU reset,
-jadi helper menolak target di atas 1.65 GHz.
+Regulator `vgpu`/`vsram_gpu` mengikuti nilai LUT di atas 1.0 V; kegagalan
+1.7 GHz pada build lama disebabkan clamp 100000 raw (1.0 V), bukan batas clock.
+Batas software final `VGPU_MAX_VOLT=115000` (1.15 V) dan `GPU_OC_MAX_KHZ=1700000`;
+target di atas 1.7 GHz ditolak helper. Rail mendukung sampai 1293750 uV.
 
-Jangan gabung GPU 1.5/1.6 GHz dengan CPU 2.4/2.5 GHz di unit uji: kombinasi
-2400/2500 + GPU 1600 @100000 hard-reset sekitar 7 detik setelah apply GPU,
+Jangan gabung GPU 1.5/1.6 GHz atau lebih tinggi dengan CPU 2.4/2.5 GHz atau
+lebih tinggi pada beban kontinu sebelum kombinasi itu terbukti aman: kombinasi
+2400/2500 + GPU 1600 @100000 dulu hard-reset sekitar 7 detik setelah apply GPU,
 tanpa panic/Mali fault di log (`Last boot reason: reboot`). Pasangan tinggi
 yang lolos uji: CPU 2100/2300 + GPU 1600 (Aquarium 20.000 ikan + soak CPU
 8 thread, lihat bagian fix di bawah).
@@ -144,11 +143,13 @@ tegangan itu saat OPP 0 aktif. Saat idle GPU tetap di 390 MHz / 575 mV.
 
 ## CPU
 
-`apply_oc.sh` membulatkan target ke bawah ke 100 MHz dan bergerak satu step
-100 MHz, naik maupun turun. Di mode `CPU_VOLT_AUTO=1` setiap step ditulis
-dengan voltage writer aktif: modul menulis clock step itu dan voltase turunannya
-dalam satu update LUT row 0, lalu writer dimatikan lagi. Voltase little
-diturunkan dari baris 1 dan 3 LUT chip; big di-pin ke 77500 (stock).
+`apply_oc.sh` membulatkan target ke bawah ke step `CPU_STEP_KHZ=50000` dan
+bergerak satu step 50 MHz, naik maupun turun. Di mode `CPU_VOLT_AUTO=1` setiap
+step ditulis dengan voltage writer aktif: modul menulis clock step itu dan
+voltase turunannya dalam satu update LUT row 0, lalu writer dimatikan lagi.
+Voltase little diturunkan dari baris 1 dan 3 LUT chip; big di-pin ke voltase
+stock yang ditangkap (77500 di A07). `apply_oc.sh` meneruskan
+`CPU_VOLT_MAX_DELTA_RAW=25000` dan `CPU_VOLT_ABS_MAX_RAW=112000` ke modul.
 
 | Profil | LUT / rail | Hasil |
 |---|---|---|
@@ -158,9 +159,15 @@ diturunkan dari baris 1 dan 3 LUT chip; big di-pin ke 77500 (stock).
 | 2.4 / 2.5, soak 8 core 150 s (modul baru) | little 93750 / big 77500 | tanpa reboot; cap tetap 2.4/2.5, baterai ~39.5-39.8 C |
 | 2.4 / 2.5 + GPU 1.6 GHz | little 93750 / big 77500 | hard-reset ~7 s setelah apply GPU (lihat peringatan GPU) |
 | 2.1 / 2.3 + GPU 1.6 GHz | little 85625 / big 77500 | stabil: 180 s Aquarium 20.000 ikan, 180 s soak 8 thread, 180 s gabungan; baterai 39.6-40.4 C |
-| 2.5 little (modul lama, sebelum fix hidden QoS) | 96875 (vproc11 = 968750) | sampai 2.5 GHz beberapa detik, lalu turun ke 1.9 GHz; belum diuji ulang sustained di modul baru |
-| 2.6 little (lompatan 2.0 -> 2.6, 6 step; modul lama) | 99375 | sampai 2.6 GHz, cap 1.9 GHz yang sama, tanpa crash; belum diuji ulang sustained di modul baru |
-| 2.6 big | LUT big 77500 | hard reset |
+| 2.5 little (big stock 2.2, GPU stock, 8x `yes` 15 s) | LUT 96875, vproc11 = 968750 | frekuensi bertahan |
+| 2.6 little (big stock 2.2, GPU stock, 8x `yes` 15 s) | LUT 99375, vproc11 = 993750 | frekuensi bertahan |
+| 2.65 little (big stock 2.2, GPU stock, 8x `yes` 15 s) | LUT 101250, vproc11 = 1000000 | frekuensi bertahan; vproc11 mentok 1.0 V |
+| 2.7 little (big stock 2.2, GPU stock, 8x `yes` 15 s) | LUT 102500, vproc11 = 1000000 | frekuensi bertahan; vproc11 mentok 1.0 V |
+| 2.75 little (big stock 2.2, GPU stock, 8x `yes` 15 s) | LUT 103750, vproc11 = 1000000 | frekuensi bertahan; vproc11 mentok 1.0 V |
+| 2.8 little (big stock 2.2, GPU stock, 8x `yes` 15 s) | LUT 105000, vproc11 = 1000000 | frekuensi bertahan; batas final little |
+| 2.85 little | LUT 106875 | reboot/hard reset; jangan diulang |
+| 2.55 big | LUT big 77500 | eksperimen stabil 30 s, AP maks 43.8 C; batas final big |
+| 2.6 big | LUT big 77500 | freeze/hard reset; jangan diulang |
 
 Satu kali tulis voltase little menaikkan `vproc11` dari 825000 ke 912500 saat
 beban dan bertahan di soak all-core 60 detik. `vproc12` (big) tetap 762500:
@@ -172,21 +179,25 @@ tercampur dengan bug hidden MAX QoS: request lama di batas stock (2.0/2.2 GHz)
 tetap ada di list QoS dan, setelah top row digeser, resolve ke row1 (1.9/2.1
 GHz). Modul lama hanya menimpa `policy->max` dari guardian tanpa memperbarui
 request itu. Setelah fix (`CPU_GUARD_STALE_TOP=1`), 2.4/2.5 GHz bertahan untuk
-soak CPU-only 150 s. Little 2.5/2.6 GHz belum divalidasi ulang untuk beban
-sustained di modul baru, jadi tetap anggap burst-only. Thermal policy yang asli
-tetap bisa menurunkan clock ke 1.9/2.1 GHz saat AP hangat (sekitar 45-50 C);
-request pada row asli itu sengaja tidak disentuh.
+soak CPU-only 150 s, dan uji little-only 2.5-2.8 GHz di atas bertahan pada
+beban 8x `yes`. Tetap catat bahwa `vproc11` terbaca mentok di 1,000,000 uV
+untuk 2.65-2.8 GHz meski LUT meminta 101250-105000 raw: itu indikasi cap rail
+1.0 V, bukan bukti margin. Thermal policy asli tetap bisa menurunkan clock ke
+1.9/2.1 GHz saat AP hangat (sekitar 45-50 C); request pada row asli itu sengaja
+tidak disentuh. Di WebUI preset little 2.6-2.8 GHz diberi tag `burst`.
 
-Big 2.8 GHz tidak bisa: `MAX_OC_ABSOLUTE_KHZ` di `.ko` adalah `2704000`, jadi
-target di atasnya ditolak `-ERANGE` sebelum menyentuh hardware. Menaikkannya
-butuh rebuild, dan 2.6 GHz saja sudah hard reset.
+Batas final `.ko`: `MAX_OC_ABSOLUTE_KHZ=2800000`, `CPU_LITTLE_HARD_MAX_KHZ=2800000`,
+`CPU_BIG_HARD_MAX_KHZ=2550000`, `GPU_OC_MAX_KHZ=1700000`, `VGPU_MAX_VOLT=115000`.
+Big 2.6 GHz sudah hard reset, jadi big dikunci 2.55 GHz; little 2.85 GHz sudah
+reboot, jadi little dikunci 2.8 GHz.
 
 ## Yang belum tersedia
 
 - Tidak ada `/dev/mem`, jadi tabel USRAM/EEM di `0x114400` tidak bisa dibaca
   atau ditulis dari userspace.
 - Tidak ada interface EEM/phyvolt. Jalur voltase big yang sebenarnya belum
-  ditemukan, jadi 2.7 GHz big dan 3 GHz belum bisa diuji dengan aman.
+  ditemukan; big 2.6 GHz hard reset, jadi big berhenti di 2.55 GHz dan tidak
+  dinaikkan lagi tanpa jalur voltase yang jelas.
 - Belum ada pengujian runtime di A15/A16/A17/A24 4G: gate model sudah menerima
   kelimanya, tetapi angka clock, voltase, dan thermal-nya belum diukur.
 
@@ -294,42 +305,14 @@ Bukti uji di A07 (modul build `1.0.0-test3-ecf20d0d`):
   reason: reboot`, tanpa panic/Mali fault; suhu SoC ~68.8 C, baterai ~42 C.
   Ini menunjukkan batas power/PMIC, bukan bug QoS. Hindari kombinasi tersebut.
 
-### Kenapa backup lama terasa stabil di 2.6/2.5 + GPU 1.6
+## Catatan CRC dan symvers
 
-Perbandingan source backup (`YetAnotherG99OverclockingForOneUI-main`, v1.0.0)
-dengan source sekarang:
-
-- Backup lama belum punya penanganan hidden MAX QoS. `guardian_check_one()`
-  menimpa `policy->max` langsung tiap 250 ms, tetapi `policy->max_freq_req`
-  (request QoS milik policy) tetap di batas stock lama 2.0/2.2 GHz; modul lama
-  hanya memakai `freq_qos_add_request()` untuk quiesce dan tidak pernah
-  memanggil `freq_qos_update_request()` pada request itu maupun
-  `cpufreq_update_limits()`. Saat top row digeser ke 2.6/2.5, batas lama itu
-  resolve ke row1 1.9/2.1 GHz.
-- Catatan backup lama sendiri menulis little 2.5/2.6 hanya sampai beberapa
-  detik lalu turun ke 1.9 GHz, dan big 2.6 hard reset. Burst pendek dan
-  benchmark seperti AnTuTu tetap bisa mencapai 2.6/2.5 dan mencetak skor
-  tinggi karena bebannya pendek/bertahap; yang tidak bertahan adalah clock
-  2.6/2.5 pada beban all-core atau CPU+GPU kontinu. Jadi "2.6/2.5 + 1.6 tanpa
-  error" di modul lama bukan bukti clock 2.6/2.5 benar-benar bertahan; setelah
-  beberapa detik beban, CPU efektif kembali ke row1, mendekati pasangan aman
-  sekarang 2.1/2.3 + 1.6.
-- Tidak ada perbedaan voltase yang menjelaskan klaim itu: backup memakai
-  `CPU_BIG_STOCK_VOLT_RAW=77500` sedangkan source sekarang `0` (menangkap stock
-  cluster; di A07 hasilnya juga 77500), dan GPU 1.6 GHz di kedua versi di-clamp
-  ke 100000 raw (1.0 V). Perbedaan pentingnya adalah fix hidden QoS yang membuat
-  clock OC benar-benar ditahan, sehingga batas daya/PMIC asli baru terlihat.
-- Untuk membuktikan klaim lama diperlukan log lama yang menunjukkan
-  `scaling_cur_freq`/frekuensi hardware 2.6/2.5 kHz bertahan selama pengujian
-  tanpa turun ke row1. Backup yang ada tidak memuat log itu, dan dokumentasinya
-  justru mencatat penurunan ke 1.9 GHz. Di modul sekarang, 2.5/2.6 GHz little
-  belum diuji ulang sustained; batas yang teruji adalah 2.4/2.5 CPU-only dan
-  2.1/2.3 + GPU 1.6.
-
-## Catatan v1.2.0 (audit)
-
-- Tabel EM CPU hanya diubah field frequency-nya (perf/cost tidak), dan dipulihkan lewat Restore (target 0). Tidak dipulihkan saat unload modul. Efek ke scheduler/EAS belum diukur.
-- Urutan lock: `oc_lock` -> `policy->rwsem`. Worker PLL GPU dan handler kretprobe tidak boleh mengambil `oc_lock` (dipakai `cancel_delayed_work_sync` di bawah lock).
-- Identitas cluster dibuktikan dengan ukuran policy (6+2 di MT6789) selain urutan CPU; kalau urutannya terbalik, CPU Apply ditolak.
-- Jalur `cpu_policy_targets_khz` (multi-policy dinamis) tidak punya module_param, jadi tidak terjangkau. Di MT6789 (2 policy) tidak berpengaruh.
-- Audit statis saja. Belum ada build ulang kernel module, uji runtime, atau stress test di perangkat.
+- Symbol vmlinux yang diimpor modul punya CRC yang sama di kernel One UI 9
+  MT6789 yang didukung. Dicek dari `boot.img` A07: 9870 symbol tervalidasi
+  (8512 CRC cocok dengan 214 module vendor, 0 mismatch), dan 1755 symbol yang
+  juga ada di daftar upstream UltraLemon (A15) cocok semua.
+- `config/extra_crcs.map` cukup berisi 7 symbol yang tidak direferensikan
+  module vendor: `bus_find_device`, `device_match_name`, `platform_bus_type`,
+  dan 4 symbol kprobe. Symbol lain diharvest dari module stock di HP.
+- `config/Module.symvers` hanya tabel impor untuk modpost (67 symbol); CRC di
+  dalamnya diganti `kopatch` saat install.

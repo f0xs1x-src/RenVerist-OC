@@ -24,19 +24,14 @@ One build covers all of them, for three reasons:
   (MediaTek cpufreq-hw LUT, mtk gpufreq working table, `fhctl`, GED) are the
   same drivers, and the module finds them by symbol name instead of a fixed
   address.
-- `vermagic` and symbol CRCs are not baked into the build as fixed per-phone
-  values. At install time, and again on every boot where `uname -r` changed,
-  `system/bin/kopatch` rewrites both. CRCs are harvested from the `.ko` files
-  already on that phone (`/vendor/lib/modules`, `/vendor_dlkm/lib/modules`),
-  and the CRC compiled into the module is simply replaced, never compared
-  against one firmware's value. Non-critical symbols that no stock module
-  references have their version entry disabled (`--prune-missing`), so the
-  kernel resolves them by name instead of forcing one firmware's CRC onto
-  every phone. The symbols in `config/critical_syms.map` (including
-  `module_layout`) must be present in the device harvest; if one is missing,
-  `--strict` refuses install/load instead of pruning it. Values harvested from
-  the device always win over `config/extra_crcs.map`, and that map cannot
-  satisfy or override a critical symbol.
+- `vermagic` and symbol CRCs are not pinned to one firmware. At install time,
+  and again on every boot where `uname -r` changed, `system/bin/kopatch`
+  rewrites both. CRCs are harvested from the `.ko` files already on that phone
+  (`/vendor/lib/modules`, `/vendor_dlkm/lib/modules`); the CRC compiled into
+  the module is replaced, not compared. `config/extra_crcs.map` supplies the
+  few vmlinux symbols that those modules never reference. If a symbol is still
+  missing, `--prune-missing` disables its version entry so the kernel resolves
+  it by name; without that flag, `--strict` refuses the patch.
 
 What is *not* shared: DVFS tables and OPP counts, AVS/voltage offsets, EM/power
 tables and the thermal policy. OPP tables are read at runtime, but the voltage
@@ -74,12 +69,12 @@ Open the module's WebUI from KernelSU Manager (not from a file manager, it needs
 the KernelSU bridge).
 
 - **GPU**: choose a validated preset or type a whole-number Target MHz
-  (4 digits, 1000 to 1650, for example 1346) and press Apply. Anything typed above
-  1650 snaps to 1650. The WebUI converts MHz to kHz (1346 MHz = 1346000 kHz) and
+  (4 digits, 1000 to 1700, for example 1346) and press Apply. Anything typed above
+  1700 snaps to 1700. The WebUI converts MHz to kHz (1346 MHz = 1346000 kHz) and
   the custom target is written exactly; the transition ramp may still pass
   through 100 MHz steps.
   Auto Voltage is recalculated for the exact target as you type.
-- **CPU**: pick little and big clocks in 100 MHz steps and press Apply.
+- **CPU**: pick little (up to 2.8 GHz) and big (up to 2.55 GHz) presets and press Apply.
 - **Restore**: puts GPU and CPU back to stock clocks for this boot.
 - Every Apply also writes `config/config.prop`, so the same values are used
   next time.
@@ -94,13 +89,13 @@ Apply-on-boot toggles in the WebUI) then choose which side is applied.
 
 | | Default | Presets |
 |---|---|---|
-| GPU | 1.1 GHz, about 806.25 mV on the test unit | 1.1 to 1.65 GHz (custom 1000 to 1650 MHz) |
-| CPU little | 2.1 GHz | 2.0 to 2.6 GHz |
-| CPU big | 2.3 GHz | 2.2 to 2.5 GHz |
+| GPU | 1.1 GHz, about 806.25 mV on the test unit | 1.1 to 1.7 GHz (custom 1000 to 1700 MHz) |
+| CPU little | 2.1 GHz | 2.0 to 2.8 GHz |
+| CPU big | 2.3 GHz | 2.2 to 2.55 GHz |
 
 Stock on the A07 is 1.003 GHz for the GPU and 2.0 / 2.2 GHz for little / big, so
 the defaults are a mild step up. Go higher from the WebUI. CPU clocks are
-rounded down to a 100 MHz step.
+rounded to a 50 MHz step.
 
 GPU voltage is not a fixed number per clock. `gpu_auto_volt.sh` reads the
 vendor driver's live per-chip signed table (ignoring row 0, which a live GPU OC
@@ -113,7 +108,7 @@ with a lower voltage. If the live table cannot be read, the helper falls back
 to the saved stock snapshot against the vendor worst-case table. This is a
 conservative estimate from the available vendor/device tables, not a guarantee
 of stability on every chip. The little cluster does the same with its own CPU
-LUT, and each 100 MHz step is written together with that step's voltage. The
+LUT, and each ramp step is written together with that step's voltage. The
 big cluster stays on its stock voltage.
 
 Voltages in the config are raw units of 10 uV, so `80625` is 806.25 mV. The
@@ -135,9 +130,10 @@ will actually touch:
 | `GPU_FAULT_GUARD` | Restore stock if Mali faults show up after an apply |
 
 `config/device_profile.prop` holds the model list and the One UI check.
-`config/extra_crcs.map` holds optional CRC overrides for a specific firmware;
-it is empty for the shared build because values that exist on the phone are
-harvested from stock modules.
+`config/extra_crcs.map` holds CRCs for the vmlinux symbols that no stock
+vendor module references (three bus/device helpers and four kprobe symbols).
+They are the same on the supported One UI 9 MT6789 kernels; everything else
+comes from the phone's own modules.
 
 ### Trimming voltage
 
@@ -166,7 +162,9 @@ squared times clock. For the GPU on the test unit, compared with stock
 | 1.2 GHz | 856.25 mV | x1.20 | about x1.5 |
 | 1.3 GHz | 906.25 mV | x1.30 | about x1.8 |
 | 1.4 GHz | 956.25 mV | x1.40 | about x2.2 |
-| 1.6 GHz | 1000.00 mV | x1.60 | about x2.7 |
+| 1.5 GHz | 1006.25 mV | x1.50 | about x2.6 |
+| 1.6 GHz | 1056.25 mV | x1.60 | about x3.1 |
+| 1.7 GHz | 1106.25 mV | x1.70 | about x3.6 |
 
 These are estimates from the voltages, not measurements. The point is that the
 clock you pick matters far more than a voltage trim (12.5 mV off saves about
@@ -179,24 +177,28 @@ more than the one before it.
 Everything here comes from one A07 unit. A different device, or another chip of
 the same model, may stop earlier or later.
 
-- **GPU 1.5 GHz and up** (to the 1.65 GHz limit) sit at the driver's 1.0 V ceiling. On the test unit, 1.6 GHz held 1600 MHz for 180 s of Chrome WebGL Aquarium with 20,000 fish (22 fps), and also survived 180 s of 8-thread CPU load plus Aquarium when the CPU was capped at 2.1/2.3 GHz. Do not pair GPU 1.5/1.6 GHz with CPU 2.4/2.5 GHz on this unit: that combination hard-reset about 7 s after the GPU apply, with no Mali fault or panic in the log. 1.7 GHz reaches the clock and then throws Mali job faults (`0x4002`) and resets the GPU, so it is not offered.
+- **GPU up to 1.7 GHz**: the GPU regulator follows the per-chip LUT above 1.0 V, so 1.5-1.7 GHz are no longer clamped at 1.0 V. On the test unit 1.6 GHz held 1600 MHz for 180 s of Chrome WebGL Aquarium with 20,000 fish (22 fps), and 1.7 GHz @ 1106.25 mV held 1700 MHz for 60 s (20,000 fish, 21 fps, battery max 37.5 C, zero Mali faults); 1.6/1.65/1.675 GHz each held 30 s. Earlier 1.7 GHz Mali `0x4002` faults were caused by the old 1.0 V clamp, not the clock itself. Do not pair GPU 1.5/1.6 GHz or higher with CPU 2.4/2.5 GHz or higher on continuous load before that combination is proven safe.
 - **High CPU + high GPU pairing**: CPU 2.4/2.5 GHz alone passed a 150 s
   8-thread soak. Pairing it with GPU 1.5/1.6 GHz hard-reset this unit about 7 s
   after the GPU apply, with no panic or Mali fault, so it looks like a
   power/PMIC limit. For a high-clock GPU pairing on the test unit use CPU
   2.1/2.3 GHz + GPU 1.6 GHz: that pairing passed CPU-only, GPU-only, and
-  combined WebGL/CPU stress.
-- **Earlier "2.5/2.6 GHz drops to 1.9" result**: older builds lacked the hidden
-  MAX-QoS fix below. Their guardian forced `policy->max`, but a stale stock-top
-  request still resolved the cap to row 1 (1.9/2.1 GHz) after a few seconds of
-  load. Short bursts, and benchmark runs such as AnTuTu, can still hit 2.6/2.5
-  and score high; what did not hold was a sustained all-core/CPU+GPU load at
-  those clocks. With the fix, 2.4/2.5 GHz holds for the CPU-only soak;
-  2.5/2.6 GHz little has not been re-validated for sustained load, so keep it
-  burst-only.
+  combined WebGL/CPU stress. The 1.5/1.6 GHz+ GPU with 2.4/2.5 GHz+ CPU
+  combination has not been re-tested since the voltage ceiling was raised.
+- **Little 2.5-2.8 GHz** were validated one step at a time with big at stock
+  2.2 GHz, GPU stock, and 8x `yes` for 15 s per clock. The LUT row 0 requested
+  96875 (2.5), 99375 (2.6), 101250 (2.65), 102500 (2.7), 103750 (2.75) and
+  105000 (2.8) raw, and frequency held on every step. `vproc11` read back
+  capped at 1,000,000 uV (1.0 V) for 2.65-2.8 GHz even when the LUT asked for
+  more; treat that as an observed rail cap, not proof of extra margin.
+  Little 2.85 GHz (LUT 106875) rebooted/hard-reset the unit, so little is
+  hard-capped at 2.8 GHz. In the WebUI 2.6-2.8 GHz carry the `burst` tag.
+- **Big 2.55 GHz** is the experimental stable limit: it held a 30 s CPU load
+  (AP max 43.8 C). Big 2.6 GHz froze/hard-reset the unit. `vproc12` is
+  EEM/MCUPM managed and its LUT voltage field does not drive it, so big is
+  hard-capped at 2.55 GHz and stays on its stock voltage. The module's
+  absolute CPU cap is now 2.8 GHz.
 - **Stale MAX QoS requests**: a request left strictly between the row below the top and the new OC top is now found in the full QoS list and moved to the OC top, even when `policy->max` itself looks fine because it resolved to row 1. Real caps at or below row 1 (thermal throttling, your own lock) are left alone. See `PORT_NOTES_MT6789.md` for details.
-- **Big 2.6 GHz** hard-resets the phone, so big stops at 2.5 GHz. The module's
-  absolute CPU cap is 2.704 GHz.
 - The thermal policy starts pulling clocks down once the SoC is warm, normally
   around 45 to 50 C.
 
@@ -255,12 +257,11 @@ local WOFF2 assets, so the WebUI needs no network access.
 
 The build does not run a vmlinux build and does not pin CRCs to one firmware.
 `config/Module.symvers` is the module's imported-symbol table: it lets modpost
-emit the `__versions` and extended version sections with one entry for every
-kernel symbol the module uses. On the phone, `kopatch` replaces every CRC it
-harvests from the device's own stock modules, prunes missing non-critical
-entries and rewrites `vermagic` to `uname -r`; a critical entry missing from
-the harvest fails the install. If you add a new kernel symbol to the module
-source, add it to `config/Module.symvers` as well.
+emit the `__versions` and extended version sections. On the phone, `kopatch`
+replaces those CRCs with the device's own values (or `extra_crcs.map`), prunes
+anything still missing, and rewrites `vermagic` to `uname -r`. If you add a
+new kernel symbol to the module source, add it to `config/Module.symvers` as
+well.
 
 To build by hand against your own tree:
 

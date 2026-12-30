@@ -164,10 +164,14 @@ static void __iomem *g_apmixed_va;
 #define POSDIV_SHIFT   24U
 
 #define POSDIV_2_MAX_FREQ  1750000U
-/* Highest GPU clock that was ever validated; 1.7 GHz+ faulted the Mali. */
-#define GPU_OC_MAX_KHZ     1650000U
+/*
+ * Test ceiling for the 1.7 GHz experiment. The chip AVS model needs about
+ * 1.106 V at 1.7 GHz; the old 1.0 V ceiling starved the GPU. The PMIC rail
+ * itself supports up to ~1.294 V. Keep a 1.15 V software ceiling here.
+ */
+#define GPU_OC_MAX_KHZ     1700000U
 #define POSDIV_4_MIN_FREQ  375000U
-#define VGPU_MAX_VOLT      100000U
+#define VGPU_MAX_VOLT      115000U
 #define VGPU_MIN_VOLT      50000U
 
 #define GPU_OPP_MAX 72
@@ -176,11 +180,11 @@ static unsigned int gpu_target_khz  = 0;
 static unsigned int gpu_target_volt  = 0;
 static unsigned int gpu_target_vsram = 0;
 static int          gpu_oc_apply     = 0;
-static char gpu_oc_result[128] = "not applied";
+static char gpu_oc_result[128] = "not applied yet";
 static char gpu_opp_table[4096] = "";
 
 module_param(gpu_target_khz,  uint, 0644);
-MODULE_PARM_DESC(gpu_target_khz,  "GPU target freq KHz (0=off, max 1750000)");
+MODULE_PARM_DESC(gpu_target_khz,  "GPU target freq KHz (0=off, experimental max 1700000)");
 module_param(gpu_target_volt,  uint, 0644);
 MODULE_PARM_DESC(gpu_target_volt,  "GPU target volt mV*100 (e.g. 90000=900mV)");
 module_param(gpu_target_vsram, uint, 0644);
@@ -719,7 +723,7 @@ MODULE_PARM_DESC(gpu_oc_apply, "Write 1 to apply gpu_target_khz/volt/vsram to OP
 #define LUT_VOLT          GENMASK(28, 12)
 #define LUT_ROW_SIZE      0x4
 #define CPU_VOLT_STEP_RAW       625U
-#define CPU_VOLT_DELTA_DEFAULT  20000U
+#define CPU_VOLT_DELTA_DEFAULT  25000U
 #define CPU_VOLT_ABS_DEFAULT    112000U
 #define CPU_VOLT_ABS_HARD_MAX   115000U
 
@@ -914,7 +918,7 @@ static void cpu_discovery_retry(void)
 
 #define MAX_OC_PERCENT_OVER_STOCK  80
 
-#define MAX_OC_ABSOLUTE_KHZ  2704000U
+#define MAX_OC_ABSOLUTE_KHZ  2800000U
 
 static unsigned int cpu_ll_target_khz = 0; /* exposed as cpu_little_target_khz */
 static unsigned int cpu_b_target_khz  = 0; /* exposed as cpu_big_target_khz */
@@ -1061,7 +1065,7 @@ MODULE_PARM_DESC(cpu_volt_follow, "1=derive idx0 LUT voltage above stock; 0=freq
 module_param(cpu_volt_write_enable, uint, 0644);
 MODULE_PARM_DESC(cpu_volt_write_enable, "ONE-SHOT: 1 = the next cpu_oc_apply also writes the computed voltage into LUT bits 28:12. The module clears it again after every apply, so it can never become a persistent writer.");
 module_param(cpu_volt_max_delta_raw, uint, 0644);
-MODULE_PARM_DESC(cpu_volt_max_delta_raw, "Maximum LUT voltage increase over stock, raw mV*100; default +200mV");
+MODULE_PARM_DESC(cpu_volt_max_delta_raw, "Maximum LUT voltage increase over stock, raw mV*100; default +250mV");
 module_param(cpu_volt_abs_max_raw, uint, 0644);
 MODULE_PARM_DESC(cpu_volt_abs_max_raw, "Final LUT voltage ceiling raw mV*100; hard-clamped to 115000 (1.15V)");
 module_param_named(cpu_little_volt_raw, cpu_ll_volt_raw, uint, 0644);
@@ -1450,10 +1454,11 @@ static __nocfi bool oc_qos_lift_stale(struct freq_qos_request *req,
 	return true;
 }
 
-/* Highest clocks that were ever validated per cluster; enforced here, not
- * only in the shell scripts, so a direct parameter write cannot exceed them. */
-#define CPU_LITTLE_HARD_MAX_KHZ  2600000U
-#define CPU_BIG_HARD_MAX_KHZ     2500000U
+/* Per-cluster ceilings, enforced here as well as in the shell scripts.
+ * Final validated limits: little 2.80 GHz (2.85 GHz hard-reset the unit);
+ * big 2.55 GHz (2.60 GHz hard-reset the unit). */
+#define CPU_LITTLE_HARD_MAX_KHZ  2800000U
+#define CPU_BIG_HARD_MAX_KHZ     2550000U
 
 static unsigned int cpu_cap_for(unsigned int rep_cpu, unsigned int stock_khz)
 {

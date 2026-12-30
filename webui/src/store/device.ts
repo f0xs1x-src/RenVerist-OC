@@ -216,7 +216,7 @@ export async function applyGpu(): Promise<void> {
     const state = deviceStore.get();
     const khz = gkKhzFromInput(state.gpuInput);
     if (!khz || khz < GPU_MIN_KHZ || khz > GPU_MAX_KHZ) {
-      showToast("Target must be between 1000 and 1650 MHz", "warn");
+      showToast("Target must be between 1000 and 1700 MHz", "warn");
       return;
     }
     deviceStore.set({ gpuInput: String(Math.round(khz / 1000)) });

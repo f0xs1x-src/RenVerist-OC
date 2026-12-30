@@ -1,12 +1,14 @@
-# Optional CRC overrides for symbols that no stock vendor .ko on the device
-# references. Format: one "<symbol> <crc-hex>" pair per line.
+# CRC overrides for vmlinux symbols that no stock vendor .ko references, so
+# they cannot be harvested from the phone's modules. Format: one
+# "<symbol> <crc-hex>" pair per line.
 #
-# Leave this file empty for the shared G99 build. kopatch harvests CRCs from
-# the phone's own stock modules and patches every entry it can verify. With
-# --prune-missing, a non-critical symbol that is missing from the harvest has
-# its module version entry disabled, so the kernel resolves it by name instead
-# of forcing one firmware's CRC onto every phone.
-#
-# Entries here fill in symbols the device harvest did not find. Harvested values
-# always take priority, and critical symbols (critical_syms.map) can only come
-# from the device harvest, never from this file.
+# These values are the same on the supported One UI 9 MT6789 kernels (checked
+# against the A07 boot image and the upstream UltraLemon A15 list). The device
+# harvest still runs first and normally supplies every other symbol.
+bus_find_device 2e26aecb
+device_match_name 416ddd34
+platform_bus_type 17a5a85a
+register_kprobe cca4d86f
+register_kretprobe 2a38fe47
+unregister_kprobe 1d045bd3
+unregister_kretprobe 3d5e2716

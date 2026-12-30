@@ -8,7 +8,7 @@ obj-m := overclock_mt6789.o
 # MODULE_VERSION (/sys/module/overclock_mt6789/version) and in ksu_module/build_id,
 # so the installer can tell an old build from a new one.
 SRC_DIR     := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
-OC_VERSION  := 1.0.0-test3
+OC_VERSION  := 1.0.0
 OC_BUILD_ID ?= $(OC_VERSION)-$(shell sha256sum $(SRC_DIR)overclock_mt6789.c 2>/dev/null | cut -c1-8)
 
 CLANG_PREBUILT_BIN := $(shell \

@@ -23,7 +23,7 @@ Usage, defaults and limits are in the top-level `README.md`.
 | `bin/` | kopatch C sources and Makefile (build only, not shipped in the zip) |
 | `config/config.prop` | Clocks, voltage options, boot behaviour |
 | `config/device_profile.prop` | Allowed models and One UI major |
-| `config/extra_crcs.map` | Optional per-firmware CRC overrides; empty for the shared G99 build |
+| `config/extra_crcs.map` | CRCs for vmlinux symbols that stock vendor modules never reference |
 | `webroot/` | WebUI files, generated in CI from `webui/` (Preact + TypeScript + Vite, local offline fonts) |
 
 ## Install
@@ -32,14 +32,13 @@ Usage, defaults and limits are in the top-level `README.md`.
 
 1. Checks the model (`SM-A075*`, plus the A15/A16/A17/A24 4G globs in
    `EXPECTED_MODELS`) and One UI major (`9`).
-2. Runs `system/bin/kopatch` on the bundled `.ko`, with CRCs read from
-   `/vendor/lib/modules` and `/vendor_dlkm/lib/modules`. The CRC values
-   compiled into the `.ko` are replaced, not compared against the device.
-   Optional entries in `config/extra_crcs.map` only fill in symbols the
-   harvest did not find; harvested values win. Non-critical symbols absent
-   from every stock module have their version entry disabled; critical
-   symbols in `config/critical_syms.map` can only come from the hardware
-   harvest and must be found there or install is refused.
+2. Runs `system/bin/kopatch` on the bundled `.ko`: CRCs are harvested from
+   `/vendor/lib/modules` and `/vendor_dlkm/lib/modules`, with
+   `config/extra_crcs.map` filling the vmlinux symbols those modules never
+   reference. The CRC values compiled into the `.ko` are replaced, not
+   compared against the device. Any symbol still missing has its version entry
+   disabled by `--prune-missing` and is resolved by name; without that flag,
+   `--strict` rejects it.
 3. Rewrites `vermagic` to the running `uname -r`.
 4. Saves the patched file in the module folder and records the kernel in
    `flashed_kernel`.
@@ -98,9 +97,12 @@ If the profile file is missing or has no `EXPECTED_MODELS`, the device is reject
 5. Runs `apply_oc.sh`, which only does something when `AUTO_APPLY=1`.
 
 `apply_oc.sh` ramps GPU transitions in 100 MHz intervals but preserves the
-exact final custom GPU target (entered in MHz in the WebUI, applied as kHz, up to 1650 MHz). CPU targets are rounded to 100 MHz steps. On the CPU
-each step writes the clock and that step's derived little-cluster voltage in a
-single LUT update, then switches the voltage writer off again.
+exact final custom GPU target (entered in MHz in the WebUI, applied as kHz, up
+to 1700 MHz). CPU targets are rounded to 50 MHz steps; final ceilings are
+little 2.8 GHz and big 2.55 GHz. `apply_oc.sh` also forwards the configured
+`CPU_VOLT_MAX_DELTA_RAW` / `CPU_VOLT_ABS_MAX_RAW` ceilings to the module. On
+the CPU each step writes the clock and that step's derived little-cluster
+voltage in a single LUT update, then switches the voltage writer off again.
 `applied_state` remembers what was last applied, so repeated calls in one boot do
 not rewrite the LUT.
 

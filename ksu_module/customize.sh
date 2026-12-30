@@ -40,19 +40,17 @@ for _f in service.sh uninstall.sh scripts/oc_lib.sh scripts/apply_oc.sh scripts/
 done
 
 chmod 0644 "$MODPATH/config/config.prop" "$MODPATH/config/device_profile.prop" \
-    "$MODPATH/config/extra_crcs.map" "$MODPATH/config/critical_syms.map" "$MODPATH/module.prop" 2>/dev/null
+    "$MODPATH/config/extra_crcs.map" "$MODPATH/module.prop" 2>/dev/null
 [ -f "$MODPATH/webroot/index.html" ] && chmod 0644 "$MODPATH/webroot/index.html"
 ui_print "- Model: $(getprop ro.product.model)"
 ui_print "- One UI: $(getprop_first ro.build.version.oneui.release ro.build.version.oneui)"
 ui_print "- Kernel: $(uname -r)"
 ui_print "- Harvesting CRCs from device modules"
 
-CRIT_ARGS="--critical $MODPATH/config/critical_syms.map"
 "$OC_KOPATCH" patch "$MODPATH/oc_mt6789.ko" \
     --module-dir /vendor/lib/modules \
     --module-dir /vendor_dlkm/lib/modules \
     --extra-crcs "$MODPATH/config/extra_crcs.map" \
-    $CRIT_ARGS \
     --vermagic "$(uname -r)" \
     --output "$MODPATH/oc_mt6789.ko.patched" \
     --strict \

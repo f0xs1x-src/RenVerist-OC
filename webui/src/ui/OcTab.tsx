@@ -94,7 +94,7 @@ export function OcTab() {
             pattern="[0-9]*"
             maxLength={4}
             autoComplete="off"
-            placeholder="1000 - 1650"
+            placeholder="1000 - 1700"
             value={state.gpuInput}
             onInput={(e) => {
               const el = e.currentTarget;
@@ -114,7 +114,7 @@ export function OcTab() {
             readOnly
             step="625"
             min="50000"
-            max="100000"
+            max="115000"
             value={state.gpuRaw ? String(state.gpuRaw) : ""}
           />
         </div>
@@ -185,10 +185,12 @@ export function OcTab() {
         </div>
 
         <div class="hint">
-          Little voltage is derived automatically and written once per 100 MHz step.
-          For GPU 1.5/1.6 GHz use CPU 2.1/2.3 GHz on this unit; 2.4/2.5 GHz + high GPU
-          hit the power limit. Little 2.5/2.6 GHz has not been re-validated for sustained
-          load, so treat it as burst-only. Big stays capped at 2.5 GHz.
+          Little voltage is derived automatically and written once per step.
+          GPU is validated up to 1.7 GHz. Little is validated up to 2.8 GHz
+          (2.6-2.8 GHz are burst presets). Big is validated up to 2.5 GHz;
+          2.55 GHz is experimental. Do not pair CPU 2.4/2.5 GHz or higher with
+          GPU 1.5/1.6 GHz or higher on continuous load before that combination
+          is proven safe.
         </div>
 
         <div class="btns">

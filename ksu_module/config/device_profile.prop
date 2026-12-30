@@ -13,12 +13,10 @@
 # No firmware's CRCs or vermagic are baked into the build. At install time and
 # on boot when uname -r changes, system/bin/kopatch rewrites vermagic and every
 # symbol CRC from the .ko files already on that phone
-# (/vendor/lib/modules, /vendor_dlkm/lib/modules). Non-critical symbols that
-# no stock module references have their version entry disabled
-# (--prune-missing), so the kernel resolves them by name instead of forcing
-# one firmware's CRC onto every phone. Critical symbols in
-# config/critical_syms.map must be found on the device or install/load is
-# refused; their harvested CRC is still whatever that device uses.
+# (/vendor/lib/modules, /vendor_dlkm/lib/modules). The few vmlinux symbols
+# those modules never reference come from config/extra_crcs.map. If a symbol
+# is still missing, --prune-missing disables its version entry and the kernel
+# resolves it by name.
 # Per-device differences that still matter: DVFS tables/OPP counts (discovered
 # at runtime), thermal policy, and the hardcoded voltage fallbacks
 # (GPU_TARGET_VOLT) in config/config.prop.

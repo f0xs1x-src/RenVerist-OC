@@ -21,9 +21,13 @@
 # GPU_VOLT_OFFSET_RAW in config/config.prop is a manual trim, clamped to
 # -2500..+6250 and rounded to 625 raw.
 #
-# Above ~1.45 GHz the linear model reaches the vendor driver's hard 100000
-# raw (1.0 V) ceiling. Clocks up to 1650000 kHz run at that limit; anything
-# beyond that is refused.
+# The old 100000 raw (1.0 V) ceiling clamped 1.5 GHz and up below what the
+# linear model asks for and made 1.7 GHz fail. The GPU regulator follows the
+# signed LUT above 1.0 V: on the test unit 1.7 GHz ran at 110625 raw for 60 s
+# in Chrome WebGL Aquarium (20,000 fish, zero Mali faults). The PMIC rail
+# supports up to about 1.294 V; this script uses a 1.15 V software ceiling and
+# refuses anything above the final 1.7 GHz ceiling. Every unit should still be
+# validated under its own sustained GPU load.
 #
 # Usage: gpu_auto_volt.sh <target_khz> [explain]
 # Prints the raw voltage on success, or "ERR: ..." and exits 1.
@@ -48,8 +52,8 @@ BASE_KHZ=1100000
 
 STEP_VOLT=5000
 MIN_VOLT=80000
-MAX_VOLT=100000
-MAX_CLAMP_KHZ=1650000
+MAX_VOLT=115000
+MAX_TARGET_KHZ=1700000
 MAX_CHIP_STEP=5625
 OFFSET_MIN=-2500
 OFFSET_MAX=6250
@@ -115,8 +119,8 @@ case "$target" in
         exit 1
         ;;
 esac
-if [ "$target" -lt 1000000 ] || [ "$target" -gt 1650000 ]; then
-    echo "ERR: target $target outside configured safe range [1000000, 1650000]"
+if [ "$target" -lt 1000000 ] || [ "$target" -gt "$MAX_TARGET_KHZ" ]; then
+    echo "ERR: target $target outside configured range [1000000, $MAX_TARGET_KHZ]"
     exit 1
 fi
 
@@ -235,12 +239,8 @@ if [ "$out" -lt "$MIN_VOLT" ]; then
 fi
 
 if [ "$out" -gt "$MAX_VOLT" ]; then
-    if [ "$target" -le "$MAX_CLAMP_KHZ" ]; then
-        out="$MAX_VOLT"
-    else
-        echo "ERR: $target kHz needs $out raw (> $MAX_VOLT cap)"
-        exit 1
-    fi
+    echo "ERR: $target kHz needs $out raw (> $MAX_VOLT cap)"
+    exit 1
 fi
 
 avs_margin=$((ANCHOR_1100_VOLT - base))

@@ -248,8 +248,7 @@ static void disable_version_name(char *name) {
         name[0] = '\001';
 }
 
-int patch_ko_file(const PatchConfig *cfg, const CrcTable *table, const CrcTable *critical,
-                  const CrcTable *harvest) {
+int patch_ko_file(const PatchConfig *cfg, const CrcTable *table) {
     size_t file_size = 0;
     uint8_t *buf = read_entire_file(cfg->input, &file_size);
     if (!buf) {
@@ -272,19 +271,14 @@ int patch_ko_file(const PatchConfig *cfg, const CrcTable *table, const CrcTable 
 
             uint32_t old_crc = read_le32(entry);
             uint32_t new_crc = 0;
-            uint32_t dummy = 0;
-            bool is_critical = critical && crc_table_get(critical, name, &dummy);
-            bool have_crc = is_critical ? (harvest && crc_table_get(harvest, name, &new_crc))
-                                        : crc_table_get(table, name, &new_crc);
-            if (!have_crc) {
-                if (is_critical || !cfg->prune_missing) {
-                    fprintf(stderr, "%s: %s\n",
-                            is_critical ? "missing critical CRC" : "missing CRC", name);
-                    missing++;
-                } else {
+            if (!crc_table_get(table, name, &new_crc)) {
+                if (cfg->prune_missing) {
                     fprintf(stderr, "skipping unverified CRC: %s\n", name);
                     disable_version_name((char *)(entry + 8));
                     skipped++;
+                } else {
+                    fprintf(stderr, "missing CRC: %s\n", name);
+                    missing++;
                 }
             } else if (old_crc != new_crc) {
                 write_le64_from_u32(entry, new_crc);
@@ -312,19 +306,14 @@ int patch_ko_file(const PatchConfig *cfg, const CrcTable *table, const CrcTable 
                 uint8_t *crc_ptr = ext_crcs.data + (idx * 4);
                 uint32_t old_crc = read_le32(crc_ptr);
                 uint32_t new_crc = 0;
-                uint32_t dummy = 0;
-                bool is_critical = critical && crc_table_get(critical, sym, &dummy);
-                bool have_crc = is_critical ? (harvest && crc_table_get(harvest, sym, &new_crc))
-                                            : crc_table_get(table, sym, &new_crc);
-                if (!have_crc) {
-                    if (is_critical || !cfg->prune_missing) {
-                        fprintf(stderr, "%s: %s\n",
-                                is_critical ? "missing critical CRC" : "missing CRC", sym);
-                        missing++;
-                    } else {
+                if (!crc_table_get(table, sym, &new_crc)) {
+                    if (cfg->prune_missing) {
                         fprintf(stderr, "skipping unverified CRC: %s\n", sym);
                         disable_version_name((char *)sym);
                         skipped++;
+                    } else {
+                        fprintf(stderr, "missing CRC: %s\n", sym);
+                        missing++;
                     }
                 } else if (old_crc != new_crc) {
                     write_le32(crc_ptr, new_crc);
@@ -338,7 +327,7 @@ int patch_ko_file(const PatchConfig *cfg, const CrcTable *table, const CrcTable 
 
     printf("patched %d CRC entries; skipped %d; missing %d\n",
            changed, skipped, missing);
-    if (missing > 0 && (cfg->strict || cfg->prune_missing)) {
+    if (missing > 0 && cfg->strict) {
         fprintf(stderr, "strict mode: refusing to accept missing CRCs\n");
         free(buf);
         return 2;

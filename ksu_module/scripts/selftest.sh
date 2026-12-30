@@ -187,14 +187,14 @@ check_autovolt() {
         warn "no gpu_stock_table (snapshot is taken on the first apply while the GPU is still stock)"
     fi
     prev=0; mono=1; shape=1
-    for k in 1000000 1100000 1150000 1200000 1300000 1400000 1500000 1600000 1650000; do
+    for k in 1000000 1100000 1150000 1200000 1300000 1400000 1500000 1600000 1650000 1700000; do
         v="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" "$k" explain 2>&1 | tr '\n' ' ')"
         say "   $k -> $v"
         v="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" "$k" 2>/dev/null)"
         case "$v" in
             ''|*[!0-9]*) shape=0 ;;
             *)
-                [ "$v" -ge 80000 ] && [ "$v" -le 100000 ] || shape=0
+                [ "$v" -ge 80000 ] && [ "$v" -le 115000 ] || shape=0
                 [ $((v % 625)) -eq 0 ] || shape=0
                 [ "$v" -ge "$prev" ] || mono=0
                 prev="$v"
@@ -203,11 +203,13 @@ check_autovolt() {
     done
     [ "$shape" = 1 ] && pass "derived voltages in range and on the 625 raw step" || fail "derived GPU voltage out of range or off-step"
     [ "$mono" = 1 ] && pass "derived GPU voltage is monotonic" || fail "derived GPU voltage not monotonic"
-    r="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" 1700000 explain 2>&1 | tr '\n' ' ')"
-    case "$r" in ERR:*) pass "1.7 GHz refused: $r" ;; *) fail "1.7 GHz should be refused: $r" ;; esac
+    r="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" 1700000 2>&1 | tr '\n' ' ')"
+    case "$r" in ''|ERR:*|*[!0-9]*) fail "1.7 GHz should return a raw voltage: $r" ;; *) pass "1.7 GHz accepted ($r raw)" ;; esac
+    r="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" 1800000 explain 2>&1 | tr '\n' ' ')"
+    case "$r" in ERR:*) pass "1.8 GHz refused: $r" ;; *) fail "1.8 GHz should be refused: $r" ;; esac
     r="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" 999999 explain 2>&1 | tr '\n' ' ')"
     case "$r" in ERR:*) pass "below 1.0 GHz refused: $r" ;; *) fail "below 1.0 GHz should be refused: $r" ;; esac
-    say "reference on test unit (no trim): 1.0/1.1 GHz=80625 (806.25 mV), 1.2=85625, 1.3=90625, 1.4=95625, 1.5/1.6/1.65=100000 (1000.00 mV cap), 1.7=refused"
+    say "reference on test unit (no trim): 1.0/1.1 GHz=80625 (806.25 mV), 1.2=85625, 1.3=90625, 1.4=95625, 1.5=100625, 1.6=105625, 1.65=108125, 1.675=109375, 1.7=110625 (1106.25 mV); cap 115000 raw; 1.8 refused"
     flush
 }
 

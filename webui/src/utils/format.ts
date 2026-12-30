@@ -76,7 +76,7 @@ export function cpuPresetLabel(kind: Exclude<PickerKind, "gpu">, khz: number): s
 }
 
 export function worstCaseGpuVolt(khz: number): number {
-  return Math.min(100000, Math.ceil((90000 + (khz - 1100000) * 5000 / 100000) / 625) * 625);
+  return Math.min(115000, Math.ceil((90000 + (khz - 1100000) * 5000 / 100000) / 625) * 625);
 }
 
 function ocClockEntry(domain: OcClockDomain) {

@@ -56,7 +56,7 @@ export async function gpuAutoVolt(khz: number): Promise<GpuAutoResult> {
       (source ? ` · ${source[1]} table` : "")
     : lines.find((line) => line.startsWith("ERR")) || "";
   return {
-    volt: Number.isFinite(v) && v >= 50000 && v <= 100000 ? v : null,
+    volt: Number.isFinite(v) && v >= 50000 && v <= 115000 ? v : null,
     info,
   };
 }

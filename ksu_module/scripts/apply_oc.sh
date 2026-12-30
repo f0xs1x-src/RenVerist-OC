@@ -121,9 +121,9 @@ if [ "$apply_gpu" = "1" ]; then
         gpu_khz="${GPU_TARGET_KHZ}"
         gpu_step="${GPU_STEP_KHZ:-100000}"
         is_uint "$gpu_step" && [ "$gpu_step" -gt 0 ] || gpu_step=100000
-        gpu_max="${GPU_MAX_KHZ:-1650000}"
+        gpu_max="${GPU_MAX_KHZ:-1700000}"
         if [ "$gpu_khz" -gt "$gpu_max" ]; then
-            log "GPU target $gpu_khz clamped to validated ceiling $gpu_max"
+            log "GPU target $gpu_khz clamped to configured ceiling $gpu_max"
             gpu_khz="$gpu_max"
         fi
 
@@ -148,14 +148,13 @@ if [ "$apply_gpu" = "1" ]; then
                     wc=$(( 90000 - (under / 100000) * 5000 - ((under % 100000) * 5000 + 99999) / 100000 ))
                 fi
                 wc=$(( (wc + 624) / 625 * 625 ))
-                [ "$wc" -gt 100000 ] && wc=100000
                 if [ "$volt" -lt "$wc" ]; then
                     log "GPU fallback voltage $volt too low for $gpu_khz kHz; using worst-case $wc"
                     volt="$wc"
                 fi
             fi
         fi
-        if ! is_uint "$volt" || [ "$volt" -lt 50000 ] || [ "$volt" -gt 100000 ]; then
+        if ! is_uint "$volt" || [ "$volt" -lt 50000 ] || [ "$volt" -gt 115000 ]; then
             fail "invalid GPU voltage '$volt'; skipping GPU"
         else
             vsram="${GPU_TARGET_VSRAM:-0}"
@@ -233,7 +232,7 @@ if [ "$apply_cpu" = "1" ]; then
                 log "CPU little target $ll rounded down to $rounded (${cpu_step} kHz steps)"
                 ll="$rounded"
             fi
-            ll_max="${CPU_LITTLE_MAX_KHZ:-2600000}"
+            ll_max="${CPU_LITTLE_MAX_KHZ:-2800000}"
             if [ "${CPU_VOLT_AUTO:-1}" != "1" ] && [ "${CPU_VOLT_WRITE_ENABLE:-0}" != "1" ] \
                && [ "$ll_max" -gt "${CPU_NOVOLT_LITTLE_MAX_KHZ:-2100000}" ]; then
                 ll_max="${CPU_NOVOLT_LITTLE_MAX_KHZ:-2100000}"
@@ -251,7 +250,7 @@ if [ "$apply_cpu" = "1" ]; then
                 log "CPU big target $bb rounded down to $rounded (${cpu_step} kHz steps)"
                 bb="$rounded"
             fi
-            bb_max="${CPU_BIG_MAX_KHZ:-2500000}"
+            bb_max="${CPU_BIG_MAX_KHZ:-2550000}"
             if [ "${CPU_VOLT_AUTO:-1}" != "1" ] && [ "${CPU_VOLT_WRITE_ENABLE:-0}" != "1" ] \
                && [ "$bb_max" -gt "${CPU_NOVOLT_BIG_MAX_KHZ:-2300000}" ]; then
                 bb_max="${CPU_NOVOLT_BIG_MAX_KHZ:-2300000}"
@@ -297,6 +296,12 @@ if [ "$apply_cpu" = "1" ]; then
             echo 0                                > "$M/cpu_little_volt_raw"
             echo "${CPU_BIG_STOCK_VOLT_RAW:-0}" > "$M/cpu_big_volt_raw"
             echo 1 > "$M/cpu_volt_pin_nonlittle" 2>/dev/null
+            volt_delta="${CPU_VOLT_MAX_DELTA_RAW:-25000}"
+            is_uint "$volt_delta" || volt_delta=25000
+            volt_abs="${CPU_VOLT_ABS_MAX_RAW:-112000}"
+            is_uint "$volt_abs" || volt_abs=112000
+            echo "$volt_delta" > "$M/cpu_volt_max_delta_raw" 2>/dev/null
+            echo "$volt_abs" > "$M/cpu_volt_abs_max_raw" 2>/dev/null
             echo "${CPU_GUARD_FORCE_MAX:-0}" > "$M/cpu_guard_force_max" 2>/dev/null
             echo "${CPU_GUARD_STALE_TOP:-1}" > "$M/cpu_guard_stale_top" 2>/dev/null
             echo "${CPU_OPP_INSERT:-0}" > "$M/cpu_opp_insert" 2>/dev/null
