@@ -75,6 +75,10 @@ the KernelSU bridge).
   through 100 MHz steps.
   Auto Voltage is recalculated for the exact target as you type.
 - **CPU**: pick little (up to 2.8 GHz) and big (up to 2.55 GHz) presets and press Apply.
+- **Advanced menu preset**: turn this on in Settings to reveal the extra OC
+  presets. A warning popup lists them before use: GPU 1.65/1.7 GHz
+  (`unstable`, `experimental`), little 2.7/2.8 GHz (`burst`, `expert`) and big
+  2.55 GHz (`burst`, `max`). Off by default.
 - **Restore**: puts GPU and CPU back to stock clocks for this boot.
 - Every Apply also writes `config/config.prop`, so the same values are used
   next time.
@@ -192,12 +196,14 @@ the same model, may stop earlier or later.
   capped at 1,000,000 uV (1.0 V) for 2.65-2.8 GHz even when the LUT asked for
   more; treat that as an observed rail cap, not proof of extra margin.
   Little 2.85 GHz (LUT 106875) rebooted/hard-reset the unit, so little is
-  hard-capped at 2.8 GHz. In the WebUI 2.6-2.8 GHz carry the `burst` tag.
+  hard-capped at 2.8 GHz. In the WebUI 2.6 GHz carries the `burst` tag; 2.7 and
+  2.8 GHz carry `burst` and `expert` and need the Advanced menu preset toggle.
 - **Big 2.55 GHz** is the experimental stable limit: it held a 30 s CPU load
   (AP max 43.8 C). Big 2.6 GHz froze/hard-reset the unit. `vproc12` is
   EEM/MCUPM managed and its LUT voltage field does not drive it, so big is
-  hard-capped at 2.55 GHz and stays on its stock voltage. The module's
-  absolute CPU cap is now 2.8 GHz.
+  hard-capped at 2.55 GHz and stays on its stock voltage. In the WebUI it
+  carries `burst` and `max` and needs the Advanced menu preset toggle. The
+  module's absolute CPU cap is now 2.8 GHz.
 - **Stale MAX QoS requests**: a request left strictly between the row below the top and the new OC top is now found in the full QoS list and moved to the OC top, even when `policy->max` itself looks fine because it resolved to row 1. Real caps at or below row 1 (thermal throttling, your own lock) are left alone. See `PORT_NOTES_MT6789.md` for details.
 - The thermal policy starts pulling clocks down once the SoC is warm, normally
   around 45 to 50 C.

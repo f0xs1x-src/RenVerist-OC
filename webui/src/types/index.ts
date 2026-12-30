@@ -25,6 +25,8 @@ export interface PresetOption {
   val: number;
   label: string;
   tag?: string;
+  tags?: string[];
+  advanced?: boolean;
 }
 
 export type PickerKind = "gpu" | "little" | "big";

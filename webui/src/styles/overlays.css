@@ -86,5 +86,5 @@
 }
 .modal-bg.open .modal { transform: scale(1); }
 .modal h3 { margin: 0 0 8px; font-size: 19px; }
-.modal p { margin: 0 0 18px; font-size: 14px; color: var(--tx-sub); line-height: 1.5; }
+.modal p { margin: 0 0 18px; font-size: 14px; color: var(--tx-sub); line-height: 1.5; white-space: pre-line; }
 .modal .btn { width: 100%; }

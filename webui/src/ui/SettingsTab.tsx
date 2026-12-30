@@ -1,12 +1,29 @@
 import { ACCENTS } from "../config/constants";
 import { useStore } from "../hooks/useStore";
+import { advancedStore, setAdvancedPresets } from "../store/advanced";
 import { deviceStore } from "../store/device";
 import { openModal } from "../store/modal";
 import { applyAccent, applyTheme, themeStore } from "../store/theme";
 
 export function SettingsTab() {
   const device = useStore(deviceStore);
+  const advanced = useStore(advancedStore);
   const { theme, accent } = useStore(themeStore);
+
+  const toggleAdvancedPresets = () => {
+    const next = !advanced.enabled;
+    setAdvancedPresets(next);
+    if (next) {
+      openModal(
+        "Advanced menu preset warning",
+        "Enabling this shows these extra presets in the OC menu:\n\n" +
+          "• GPU 1.65 GHz and 1.7 GHz — unstable, experimental\n" +
+          "• CPU little 2.7 GHz and 2.8 GHz — burst, expert\n" +
+          "• CPU big 2.55 GHz — burst, max\n\n" +
+          "Use them with caution."
+      );
+    }
+  };
 
   const openDocs = () => {
     openModal(
@@ -89,6 +106,24 @@ export function SettingsTab() {
               </button>
             );
           })}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="chead"><h2>Advanced</h2></div>
+        <div class="switch-row advanced-switch">
+          <div class="advanced-copy">
+            <span class="advanced-title">Advanced menu preset</span>
+            <small>Show unstable, experimental, expert and max presets in the OC menu</small>
+          </div>
+          <button
+            type="button"
+            class="tg"
+            id="advancedPresets"
+            role="switch"
+            aria-checked={advanced.enabled ? "true" : "false"}
+            onClick={toggleAdvancedPresets}
+          ></button>
         </div>
       </div>
 

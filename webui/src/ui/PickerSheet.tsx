@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import { PRESETS } from "../config/constants";
 import { useStore } from "../hooks/useStore";
+import { advancedStore } from "../store/advanced";
 import { deviceStore, selectCpuPreset, selectGpuPreset } from "../store/device";
 import { closePicker, pickerStore } from "../store/picker";
 import type { PickerKind, PresetOption } from "../types";
@@ -17,6 +18,7 @@ interface SheetDrag {
 export function PickerSheet() {
   const { kind } = useStore(pickerStore);
   const device = useStore(deviceStore);
+  const advanced = useStore(advancedStore);
   const sheetBgRef = useRef<HTMLDivElement>(null);
   const sheetElRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -43,7 +45,9 @@ export function PickerSheet() {
   prevKindRef.current = kind;
 
   const snapshot = snapshotRef.current;
-  const options: PresetOption[] = snapshot ? PRESETS[snapshot.kind] : [];
+  const options: PresetOption[] = snapshot
+    ? PRESETS[snapshot.kind].filter((opt) => advanced.enabled || !opt.advanced)
+    : [];
   const isGpu = snapshot ? snapshot.kind === "gpu" : false;
   const optClass = isGpu ? "gpu-opt" : "cpu-opt";
   const titleText = snapshot
@@ -241,7 +245,13 @@ export function PickerSheet() {
             >
               <div>
                 <span class="sheet-opt-main">{opt.label}</span>
-                {opt.tag ? <span class="sheet-opt-tag">{opt.tag}</span> : null}
+                {opt.tags
+                  ? opt.tags.map((tag) => (
+                      <span class="sheet-opt-tag" key={tag}>{tag}</span>
+                    ))
+                  : opt.tag
+                    ? <span class="sheet-opt-tag">{opt.tag}</span>
+                    : null}
               </div>
               <span class="sheet-check">
                 <svg width="14" height="14" viewBox="0 0 24 24">

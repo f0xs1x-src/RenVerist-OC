@@ -9,6 +9,7 @@ export const GPU_MIN_KHZ = 1000000;
 export const GPU_MAX_KHZ = 1700000;
 export const THEME_KEY = "oc_theme";
 export const ACCENT_KEY = "oc_accent";
+export const ADVANCED_PRESETS_KEY = "oc_advanced_presets";
 
 export const THEMES: ThemeMode[] = ["light", "dark", "system"];
 
@@ -50,8 +51,8 @@ export const PRESETS: Record<PickerKind, PresetOption[]> = {
     { val: 1400000, label: "1.4 GHz" },
     { val: 1500000, label: "1.5 GHz" },
     { val: 1600000, label: "1.6 GHz" },
-    { val: 1650000, label: "1.65 GHz" },
-    { val: 1700000, label: "1.7 GHz" },
+    { val: 1650000, label: "1.65 GHz", tags: ["unstable", "experimental"], advanced: true },
+    { val: 1700000, label: "1.7 GHz", tags: ["unstable", "experimental"], advanced: true },
   ],
   little: [
     { val: 2000000, label: "2.0 GHz", tag: "stock" },
@@ -61,14 +62,14 @@ export const PRESETS: Record<PickerKind, PresetOption[]> = {
     { val: 2400000, label: "2.4 GHz" },
     { val: 2500000, label: "2.5 GHz" },
     { val: 2600000, label: "2.6 GHz", tag: "burst" },
-    { val: 2700000, label: "2.7 GHz", tag: "burst" },
-    { val: 2800000, label: "2.8 GHz", tag: "burst" },
+    { val: 2700000, label: "2.7 GHz", tags: ["burst", "expert"], advanced: true },
+    { val: 2800000, label: "2.8 GHz", tags: ["burst", "expert"], advanced: true },
   ],
   big: [
     { val: 2200000, label: "2.2 GHz", tag: "stock" },
     { val: 2300000, label: "2.3 GHz" },
     { val: 2400000, label: "2.4 GHz" },
     { val: 2500000, label: "2.5 GHz" },
-    { val: 2550000, label: "2.55 GHz", tag: "experimental" },
+    { val: 2550000, label: "2.55 GHz", tags: ["burst", "max"], advanced: true },
   ],
 };
