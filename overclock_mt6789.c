@@ -3436,6 +3436,6 @@ module_init(oc_mt6789_init);
 module_exit(oc_mt6789_exit);
 
 MODULE_LICENSE("GPL v2");
-MODULE_AUTHOR("Anomali1304, mylove90, f0xs1x-src");
-MODULE_DESCRIPTION("GPU (working_table) + CPU (cpufreq-hw LUT) OC for MT6789 Helio G99, Linux 6.12 (validated on SM-A075F only)");
+MODULE_AUTHOR("Anomali1304, LemonUI ROM, mylove90, f0xs1x-src");
+MODULE_DESCRIPTION("GPU (working_table) + CPU (cpufreq-hw LUT) OC for MT6789 Helio G99, Linux 6.12");
 MODULE_VERSION(OC_BUILD_ID);
