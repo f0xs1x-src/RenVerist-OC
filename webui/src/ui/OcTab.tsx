@@ -161,7 +161,7 @@ export function OcTab() {
         </div>
 
         <div class="row">
-          <label>Little (100 MHz steps)</label>
+          <label>Little Cores</label>
           <button
             type="button"
             class={"picker-btn cpu-pick" + (kind === "little" ? " open" : "")}
@@ -174,7 +174,7 @@ export function OcTab() {
           </button>
         </div>
         <div class="row">
-          <label>Big (100 MHz steps)</label>
+          <label>Big Cores</label>
           <button
             type="button"
             class={"picker-btn cpu-pick" + (kind === "big" ? " open" : "")}
@@ -185,15 +185,6 @@ export function OcTab() {
             <span id="txtBig">{bigLabel}</span>
             <svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" /></svg>
           </button>
-        </div>
-
-        <div class="hint">
-          Little voltage is derived automatically and written once per step.
-          GPU is validated up to 1.6 GHz; 1.65/1.7 GHz are advanced presets.
-          Little is validated up to 2.5 GHz; 2.6-2.8 GHz are burst presets.
-          Big is validated up to 2.5 GHz; 2.55 GHz is an advanced preset. Do
-          not pair CPU 2.4/2.5 GHz or higher with GPU 1.5/1.6 GHz or higher on
-          continuous load before that combination is proven safe.
         </div>
 
         <div class="btns">
