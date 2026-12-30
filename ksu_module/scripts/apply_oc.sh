@@ -88,6 +88,31 @@ if [ "${AUTO_APPLY:-0}" != "1" ] && [ -z "$mode" ]; then
     exit 0
 fi
 
+# ---------------- Boot fallback ----------------
+# A saved Advanced-only clock must not be applied at boot once Advanced is off.
+# Fall back to GPU 1.6 GHz with CPU 2.1/2.3 GHz, the pairing that passed combined
+# stress testing. The highest basic CPU clocks are not safe next to GPU 1.6 GHz.
+# config.prop is left unchanged.
+over() { is_uint "$1" && [ "$1" -gt "$2" ]; }
+
+if [ -z "$mode" ] && [ "${ADVANCED_PRESETS:-0}" != "1" ]; then
+    fallback=0
+    [ "$apply_gpu" = 1 ] && over "${GPU_TARGET_KHZ:-}" 1600000 && fallback=1
+    if [ "$apply_cpu" = 1 ]; then
+        over "${CPU_LITTLE_TARGET_KHZ:-}" 2600000 && fallback=1
+        over "${CPU_BIG_TARGET_KHZ:-}" 2500000 && fallback=1
+    fi
+    if [ "$fallback" = 1 ]; then
+        log "Advanced preset saved but Advanced is off; using safe fallback"
+        if over "${GPU_TARGET_KHZ:-}" 1600000; then
+            GPU_TARGET_KHZ=1600000
+            GPU_TARGET_VOLT=0
+        fi
+        over "${CPU_LITTLE_TARGET_KHZ:-}" 2100000 && CPU_LITTLE_TARGET_KHZ=2100000
+        over "${CPU_BIG_TARGET_KHZ:-}" 2300000 && CPU_BIG_TARGET_KHZ=2300000
+    fi
+fi
+
 prev_gpu="$(sed -n '1p' "$STATE" 2>/dev/null)"
 prev_cpu="$(sed -n '2p' "$STATE" 2>/dev/null)"
 cur_key="$(oc_instance_key 2>/dev/null)"

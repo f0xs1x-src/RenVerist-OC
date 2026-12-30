@@ -3,7 +3,7 @@ import { readModuleInfo, revertConfig, writeConfig } from "../services/device";
 import { gpuAutoVolt, restoreOc, runApplyJob } from "../services/oc";
 import type { BusyKind, ConfigMap, ParamState, PickerKind } from "../types";
 import { createStore } from "../utils/createStore";
-import { advancedStore } from "./advanced";
+import { advancedStore, syncAdvancedPresets } from "./advanced";
 import {
   errorText,
   getParam,
@@ -79,6 +79,29 @@ function normalizePreset(kind: Exclude<PickerKind, "gpu">, value: unknown): numb
   return (match || list[0]).val;
 }
 
+function highestBasic(kind: PickerKind): number {
+  return Math.max(...PRESETS[kind].filter((opt) => !opt.advanced).map((opt) => opt.val));
+}
+
+// Advanced off: pull hidden (advanced-only) selections back to the highest basic preset.
+function clampCpu(kind: Exclude<PickerKind, "gpu">, khz: number): number {
+  return advancedStore.get().enabled ? khz : Math.min(khz, highestBasic(kind));
+}
+
+export async function clampToBasicPresets(): Promise<void> {
+  const state = deviceStore.get();
+  if (!state.ready || advancedStore.get().enabled) return;
+
+  const gpuOver = gkKhzFromInput(state.gpuInput) > GPU_BASE_MAX_KHZ;
+  window.clearTimeout(gpuDebounce);
+  deviceStore.set({
+    gpuInput: gpuOver ? String(GPU_BASE_MAX_KHZ / 1000) : state.gpuInput,
+    littleKhz: clampCpu("little", state.littleKhz),
+    bigKhz: clampCpu("big", state.bigKhz),
+  });
+  if (gpuOver) await refreshGpuVolt();
+}
+
 export async function refreshGpuVolt(): Promise<void> {
   const seq = ++gpuVoltSeq;
   const khz = gkKhzFromInput(deviceStore.get().gpuInput);
@@ -115,13 +138,16 @@ export async function loadDevice(): Promise<void> {
   const cfg = parseIni(config);
   const version = getParam("version", prop) || "-";
   const loaded = Boolean(params.gpu_oc_result || params.cpu_oc_result);
-  const autoGpu = (cfg.AUTO_GPU ?? "0") === "1";
-  const autoCpu = (cfg.AUTO_CPU ?? "0") === "1";
+  if (config) syncAdvancedPresets(cfg.ADVANCED_PRESETS === "1");
+  // The boot script needs AUTO_APPLY as well as the per-side switch.
+  const autoApply = cfg.AUTO_APPLY === "1";
+  const autoGpu = autoApply && cfg.AUTO_GPU === "1";
+  const autoCpu = autoApply && cfg.AUTO_CPU === "1";
   const gpuKhz = +cfg.GPU_TARGET_KHZ || +params.gpu_target_khz || 1100000;
-  const gpuInput = String(Math.round(gpuKhz / 1000));
+  const gpuInput = String(Math.round(Math.min(gpuKhz, gpuMaxKhz()) / 1000));
   const gpuRaw = Number(cfg.GPU_TARGET_VOLT || params.gpu_target_volt || 85000);
-  const littleKhz = normalizePreset("little", cfg.CPU_LITTLE_TARGET_KHZ || params.cpu_little_target_khz || 2100000);
-  const bigKhz = normalizePreset("big", cfg.CPU_BIG_TARGET_KHZ || params.cpu_big_target_khz || 2300000);
+  const littleKhz = clampCpu("little", normalizePreset("little", cfg.CPU_LITTLE_TARGET_KHZ || params.cpu_little_target_khz || 2100000));
+  const bigKhz = clampCpu("big", normalizePreset("big", cfg.CPU_BIG_TARGET_KHZ || params.cpu_big_target_khz || 2300000));
 
   deviceStore.set({
     live,
@@ -178,20 +204,26 @@ export function selectCpuPreset(kind: Exclude<PickerKind, "gpu">, val: number, l
   showToast(`${kind === "little" ? "Little" : "Big"} set to ${label}`, "ok");
 }
 
+async function setBootApply(autoGpu: boolean, autoCpu: boolean): Promise<void> {
+  const flags = {
+    AUTO_APPLY: autoGpu || autoCpu ? "1" : "0",
+    AUTO_GPU: autoGpu ? "1" : "0",
+    AUTO_CPU: autoCpu ? "1" : "0",
+  };
+  deviceStore.set({ autoGpu, autoCpu, cfg: { ...deviceStore.get().cfg, ...flags } });
+  await writeConfig(flags);
+}
+
 export async function toggleAutoGpu(): Promise<void> {
-  const state = deviceStore.get();
-  const on = !state.autoGpu;
-  deviceStore.set({ autoGpu: on, cfg: { ...state.cfg, AUTO_GPU: on ? "1" : "0" } });
-  showToast(on ? "GPU auto boot enabled" : "GPU auto boot disabled", "info");
-  await writeConfig({ AUTO_GPU: on ? 1 : 0 });
+  const { autoGpu, autoCpu } = deviceStore.get();
+  showToast(autoGpu ? "GPU auto boot disabled" : "GPU auto boot enabled", "info");
+  await setBootApply(!autoGpu, autoCpu);
 }
 
 export async function toggleAutoCpu(): Promise<void> {
-  const state = deviceStore.get();
-  const on = !state.autoCpu;
-  deviceStore.set({ autoCpu: on, cfg: { ...state.cfg, AUTO_CPU: on ? "1" : "0" } });
-  showToast(on ? "CPU auto boot enabled" : "CPU auto boot disabled", "info");
-  await writeConfig({ AUTO_CPU: on ? 1 : 0 });
+  const { autoGpu, autoCpu } = deviceStore.get();
+  showToast(autoCpu ? "CPU auto boot disabled" : "CPU auto boot enabled", "info");
+  await setBootApply(autoGpu, !autoCpu);
 }
 
 async function runBusy(

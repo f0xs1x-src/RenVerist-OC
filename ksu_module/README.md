@@ -1,128 +1,60 @@
-# RenVerist (Samsung G99 / One UI 9) - module folder
+# Module internals
 
-This folder is what gets zipped into the KernelSU module. It carries an
-unpatched `oc_mt6789.ko`; the CRC and `vermagic` patch happens on the phone.
-Usage, defaults and limits are in the top-level `README.md`.
+Contents of the KernelSU module. The bundled `oc_mt6789.ko` ships unpatched and is patched on the device. For usage and limits, see the [top-level README](../README.md).
 
 ## Layout
 
-| Path | Role |
+| Path | Purpose |
 |---|---|
-| `customize.sh` | Install-time device check and `.ko` patch |
-| `service.sh` | Boot-time loader (patch check, insmod, apply) |
-| `scripts/apply_oc.sh` | Applies the configured GPU/CPU profile |
-| `scripts/restore_oc.sh` | Puts GPU/CPU back to stock for this boot |
-| `scripts/gpu_auto_volt.sh` | Derives the GPU voltage per chip from the live signed OPP table (snapshot fallback) |
-| `scripts/verify.sh` | Status dump |
-| `scripts/selftest.sh` | Read-only checks, or apply + time + record |
-| `uninstall.sh` | Run on removal: restores stock, tries to unload the `.ko`, deletes every file the module made |
-| `scripts/oc_lib.sh` | Shared helpers, sourced only: loaded-build check, instance key, unload, device gate, `state/` path |
-| `state/` | Everything created at runtime: `applied_state`, `boot_attempts`, `flashed_kernel`, `installed_build`, `reboot_required`, `load.log`, `selftest.log`, `gpu_stock_*` |
-| `build_id` | Build id of the bundled `.ko`, written by the build |
-| `system/bin/kopatch` | Patches symbol CRCs and `vermagic` in the `.ko`. Also callable as `kopatch` when your setup mounts module `system/` folders (official KernelSU 3.0+ needs a metamodule for that); the scripts never depend on the mount |
-| `bin/` | kopatch C sources and Makefile (build only, not shipped in the zip) |
-| `config/config.prop` | Clocks, voltage options, boot behaviour |
-| `config/device_profile.prop` | Allowed models and One UI major |
-| `config/extra_crcs.map` | CRCs for vmlinux symbols that stock vendor modules never reference |
-| `webroot/` | WebUI files, generated in CI from `webui/` (Preact + TypeScript + Vite, local offline fonts) |
+| `customize.sh` | Device check, `.ko` patching and config migration at install |
+| `service.sh` | Boot-time loader |
+| `uninstall.sh` | Restores stock and removes module files |
+| `scripts/apply_oc.sh` | Applies the GPU/CPU profile |
+| `scripts/restore_oc.sh` | Restores stock clocks |
+| `scripts/gpu_auto_volt.sh` | Derives GPU voltage |
+| `scripts/oc_lib.sh` | Shared helpers |
+| `scripts/verify.sh`, `selftest.sh` | Diagnostics |
+| `config/config.prop` | Clocks, voltage and boot settings |
+| `config/device_profile.prop` | Allowed models and One UI version |
+| `config/extra_crcs.map` | CRCs not found in vendor modules |
+| `system/bin/kopatch` | Patches CRCs and `vermagic` |
+| `bin/` | `kopatch` source, not shipped |
+| `webroot/` | Built WebUI |
+| `state/` | Runtime state and logs |
 
-## Install
+## Installation
 
-`customize.sh` runs as root while flashing:
-
-1. Checks the model (`SM-A075*`, plus the A15/A16/A17/A24 4G globs in
-   `EXPECTED_MODELS`) and One UI major (`9`).
-2. Runs `system/bin/kopatch` on the bundled `.ko`: CRCs are harvested from
-   `/vendor/lib/modules` and `/vendor_dlkm/lib/modules`, with
-   `config/extra_crcs.map` filling the vmlinux symbols those modules never
-   reference. The CRC values compiled into the `.ko` are replaced, not
-   compared against the device. Any symbol still missing has its version entry
-   disabled by `--prune-missing` and is resolved by name; without that flag,
-   `--strict` rejects it.
-3. Rewrites `vermagic` to the running `uname -r`.
-4. Saves the patched file in the module folder and records the kernel in
-   `flashed_kernel`.
-5. Looks for older `.ko` builds (see below), replaces or removes them, and
-   carries the previous `config.prop` values over.
-
-### Old build detection
-
-Every build carries an id (`version=` in the `.ko`, `build_id` in the zip).
-The installer compares it with:
-
-- the module **in kernel memory** (`/sys/module/overclock_mt6789/version`).
-  An install cannot replace running code; it tries `rmmod`, and if the module
-  cannot be unloaded it writes `reboot_required` and tells you to reboot;
-- the `.ko` of the previous install, other module folders that ship the same
-  `.ko` under a different id (disabled, their `.ko` removed), and stray copies
-  in `/data/local/tmp`.
-
-`service.sh` repeats the memory check on every boot, so a soft reboot after an
-update no longer keeps running the old build silently. Safety limits
-(`GPU_MAX_KHZ`, `CPU_*_MAX_KHZ`, voltage ceilings, `CPU_VOLT_WRITE_ENABLE`) are
-never copied from the old config.
-
-## Removal
-
-`uninstall.sh` restores stock, tries to unload the kernel module, then deletes
-the `.ko`, config, state files, logs and stray copies. `applied_state` is also
-bound to the loaded module instance (boot id + load address) and to the
-module's own `oc_status` parameter, so leftover state can no longer turn an
-Apply into a no-op.
-
-To change what the check accepts, edit `config/device_profile.prop`:
-
-```sh
-EXPECTED_MODELS="SM-A075* SM-A155* SM-A165* SM-A175* SM-A245*"
-EXPECTED_ONEUI_MAJOR="9"
-REQUIRE_ONEUI=1
-```
-
-Edit `EXPECTED_MODELS` to restrict the module (for example to `SM-A075*`);
-an empty list rejects every model.
-
-These values exist only in `device_profile.prop`; `customize.sh` and `service.sh`
-share one check (`oc_check_target` in `scripts/oc_lib.sh`) and keep no defaults of their own.
-If the profile file is missing or has no `EXPECTED_MODELS`, the device is rejected.
+1. Check the model and One UI major version. A missing or empty `EXPECTED_MODELS` rejects the device.
+2. Collect symbol CRCs from `/vendor/lib/modules` and `/vendor_dlkm/lib/modules`, plus `extra_crcs.map`.
+3. Patch the CRCs and rewrite `vermagic` to `uname -r`. Symbols without a CRC are resolved by name (`--prune-missing`).
+4. Handle older builds: unload if possible (otherwise request a reboot), disable duplicate module folders and remove stray copies.
+5. Migrate settings from the previous `config.prop`. Safety ceilings are never carried over.
 
 ## Boot
 
-`service.sh` on every boot:
+1. Check the device again and re-patch if the kernel changed.
+2. Wait for Android and `gpufreqv2`.
+3. Load the module. After two failed attempts, stop trying.
+4. Run `apply_oc.sh`, which applies only when `AUTO_APPLY=1`.
 
-1. Repeats the model and One UI check.
-2. Re-patches the `.ko` if `uname -r` no longer matches `flashed_kernel`.
-3. Waits for Android to finish booting and for `gpufreqv2`.
-4. Counts the attempt in `boot_attempts`, then loads the module. After two
-   failed attempts it stops trying.
-5. Runs `apply_oc.sh`, which only does something when `AUTO_APPLY=1`.
+With `ADVANCED_PRESETS=0`, a boot apply that finds GPU above 1.6 GHz, little above 2.6 GHz or big above 2.5 GHz falls back to at most GPU 1.6 GHz and CPU 2.1 / 2.3 GHz. The config file is not changed. Manual `gpu` and `cpu` runs skip this fallback.
 
-`apply_oc.sh` ramps GPU transitions in 100 MHz intervals but preserves the
-exact final custom GPU target (entered in MHz in the WebUI, applied as kHz, up
-to 1700 MHz). CPU targets are rounded to 50 MHz steps; final ceilings are
-little 2.8 GHz and big 2.55 GHz. `apply_oc.sh` also forwards the configured
-`CPU_VOLT_MAX_DELTA_RAW` / `CPU_VOLT_ABS_MAX_RAW` ceilings to the module. On
-the CPU each step writes the clock and that step's derived little-cluster
-voltage in a single LUT update, then switches the voltage writer off again.
-`applied_state` remembers what was last applied, so repeated calls in one boot do
-not rewrite the LUT.
+## Apply behavior
+
+- GPU transitions ramp in 100 MHz steps and end on the exact target.
+- CPU targets are rounded down to 50 MHz. Each step writes clock and little-cluster voltage together, then disables the voltage writer.
+- Hard ceilings: GPU 1.7 GHz, little 2.8 GHz, big 2.55 GHz.
+- `applied_state` is tied to the loaded module instance and prevents redundant writes.
 
 ## Manual use
 
-The WebUI calls the same scripts as boot:
-
 ```sh
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/apply_oc.sh gpu"
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/apply_oc.sh cpu"
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/restore_oc.sh [gpu|cpu]"
+M=/data/adb/modules/oc_mt6789_g99
+su -c "sh $M/scripts/apply_oc.sh gpu"      # ignores the boot switches
+su -c "sh $M/scripts/apply_oc.sh cpu"
+su -c "sh $M/scripts/restore_oc.sh"
 ```
 
-With no argument `apply_oc.sh` follows the boot rules (`AUTO_APPLY`, `AUTO_GPU`,
-`AUTO_CPU`). The `gpu` and `cpu` arguments ignore those toggles, so a live apply
-works with boot apply off.
+## Compatibility
 
-## Notes
-
-The module is force-loaded with rewritten symbol CRCs. A patched CRC does not
-prove that kernel struct layouts match, so a different kernel build can crash or
-misbehave. Keep a way to recover, and delete `state/boot_attempts` to retry after the
-bootloop guard has stopped.
+A patched CRC does not guarantee matching kernel struct layouts. A different kernel build can crash the device, so keep a recovery path available.

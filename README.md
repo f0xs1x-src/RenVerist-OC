@@ -1,311 +1,145 @@
-# RenVerist for Samsung G99 devices (One UI 9)
+# RenVerist
 
-A KernelSU module that overclocks the GPU and CPU of Samsung phones built on
-MediaTek MT6789 (Helio G99) with One UI 9 and Linux 6.12. Clocks change live
-from a WebUI, so there is no reboot between tries.
+GPU and CPU overclocking for Samsung MediaTek MT6789 (Helio G99) phones on One UI 9 and Linux 6.12, packaged as a KernelSU module. Clocks are applied live from a WebUI.
 
-Current target: Galaxy A07 4G (SM-A075F), One UI 9, build `A075FXXS7DZK3`,
-kernel `6.12.69-android16-6-abA075FXXS7DZK3-4k`. Earlier builds were validated
-on `A075FXXU7DZJ5`; regional variants (`SM-A075*`) pass the install check.
+> [!WARNING]
+> This module force-loads kernel code that writes to live kernel structures and hardware registers. It can cause hangs, reboots, data loss, overheating or a bootloop. Use it at your own risk.
 
 ## Supported devices
 
 | Model | Device | Status |
 |---|---|---|
-| `SM-A075*` | Galaxy A07 4G | tested (development unit) |
-| `SM-A155*` | Galaxy A15 4G | untested |
-| `SM-A165*` | Galaxy A16 4G | untested |
-| `SM-A175*` | Galaxy A17 4G | untested |
-| `SM-A245*` | Galaxy A24 4G | untested |
+| `SM-A075*` | Galaxy A07 4G | Tested |
+| `SM-A155*` | Galaxy A15 4G | Untested |
+| `SM-A165*` | Galaxy A16 4G | Untested |
+| `SM-A175*` | Galaxy A17 4G | Untested |
+| `SM-A245*` | Galaxy A24 4G | Untested |
 
-One build covers all of them, for three reasons:
+Development target: `SM-A075F`, build `A075FXXS7DZK3`, kernel `6.12.69-android16-6-abA075FXXS7DZK3-4k`.
 
-- They are the same SoC generation, so the vendor drivers this module talks to
-  (MediaTek cpufreq-hw LUT, mtk gpufreq working table, `fhctl`, GED) are the
-  same drivers, and the module finds them by symbol name instead of a fixed
-  address.
-- `vermagic` and symbol CRCs are not pinned to one firmware. At install time,
-  and again on every boot where `uname -r` changed, `system/bin/kopatch`
-  rewrites both. CRCs are harvested from the `.ko` files already on that phone
-  (`/vendor/lib/modules`, `/vendor_dlkm/lib/modules`); the CRC compiled into
-  the module is replaced, not compared. `config/extra_crcs.map` supplies the
-  few vmlinux symbols that those modules never reference. If a symbol is still
-  missing, `--prune-missing` disables its version entry so the kernel resolves
-  it by name; without that flag, `--strict` refuses the patch.
+All clock and voltage figures come from a single A07 unit. Other devices share the SoC and vendor drivers, but not necessarily the same DVFS tables, voltage margins or thermal policy.
 
-What is *not* shared: DVFS tables and OPP counts, AVS/voltage offsets, EM/power
-tables and the thermal policy. OPP tables are read at runtime, but the voltage
-fallbacks (`CPU_BIG_STOCK_VOLT_RAW`, `GPU_TARGET_VOLT`) and every number in
-[Limits](#limits) come from the A07 unit, not from your phone. Treat them as a
-starting point, not as a guarantee.
+## Installation
 
-`config/device_profile.prop` is where the model list lives. Edit
-`EXPECTED_MODELS` there to change the accepted models (set it to `SM-A075*` to
-restrict the module to the A07 4G again).
-
-## Install
-
-1. Get `oc_mt6789_g99_ksu.zip` (a release, or the CI artifact, see
-   [Build](#build)).
-2. KernelSU Manager > Modules > Install from storage, pick the zip.
+1. Download `oc_mt6789_g99_ksu.zip` from a release or a CI run.
+2. In KernelSU Manager, open **Modules > Install from storage** and select the zip.
 3. Reboot.
-4. Open the module from KernelSU Manager to get the WebUI.
+4. Open the module's WebUI from KernelSU Manager.
 
-The installer only continues on one of the models above with One UI 9. During
-install it patches the bundled `.ko` for your kernel (symbol CRCs and
-`vermagic`, using the CRCs found in `/vendor` and `/vendor_dlkm`). If `uname -r`
-changes later, `service.sh` redoes the patch on the next boot.
+The installer checks the model and One UI version, then patches the bundled `.ko` for the running kernel. The patch is repeated at boot if the kernel changes.
 
-Root on the test phone is temproot. After a full reboot, run temproot again and
-the module loads on its own. A soft reboot keeps root and the loaded module:
+With temporary root, run it again after a full reboot. A soft reboot keeps root:
 
 ```sh
 su -c "/data/adb/ksud soft-reboot"
 ```
 
-## Using it
+## Usage
 
-Open the module's WebUI from KernelSU Manager (not from a file manager, it needs
-the KernelSU bridge).
-
-- **GPU**: choose a validated preset or type a whole-number Target MHz
-  (4 digits, 1000 to 1700, for example 1346) and press Apply. Anything typed above
-  1700 snaps to 1700. The WebUI converts MHz to kHz (1346 MHz = 1346000 kHz) and
-  the custom target is written exactly; the transition ramp may still pass
-  through 100 MHz steps.
-  Auto Voltage is recalculated for the exact target as you type.
-- **CPU**: pick little (up to 2.8 GHz) and big (up to 2.55 GHz) presets and press Apply.
-- **Advanced menu preset**: turn this on in Settings to reveal the extra OC
-  presets. The warning popup explains DWYOR and the presets, then unlocks OK
-  after 10 seconds; closing it leaves the feature off. It adds GPU 1.65 GHz
-  (`unstable`) and 1.7 GHz (`unstable`, `experimental`), little 2.7/2.8 GHz
-  (`burst`, `expert`) and big 2.55 GHz (`burst`, `max`). When off, the manual
-  GPU target stays capped at 1600 MHz.
-- **Restore**: puts GPU and CPU back to stock clocks for this boot.
-- Every Apply also writes `config/config.prop`, so the same values are used
-  next time.
-
-Out of the box the module loads at stock clocks. To apply your profile on every
-boot, set `AUTO_APPLY=1` in
-`/data/adb/modules/oc_mt6789_g99/config/config.prop`. The folder name depends
-on the zip; check `ls /data/adb/modules`. `AUTO_GPU` and `AUTO_CPU` (the
-Apply-on-boot toggles in the WebUI) then choose which side is applied.
-
-## Defaults
-
-| | Default | Presets |
-|---|---|---|
-| GPU | 1.1 GHz, about 806.25 mV on the test unit | 1.1 to 1.7 GHz (custom 1000 to 1700 MHz) |
-| CPU little | 2.1 GHz | 2.0 to 2.8 GHz |
-| CPU big | 2.3 GHz | 2.2 to 2.55 GHz |
-
-Stock on the A07 is 1.003 GHz for the GPU and 2.0 / 2.2 GHz for little / big, so
-the defaults are a mild step up. Go higher from the WebUI. CPU clocks are
-rounded to a 50 MHz step.
-
-GPU voltage is not a fixed number per clock. `gpu_auto_volt.sh` reads the
-vendor driver's live per-chip signed table (ignoring row 0, which a live GPU OC
-overwrites), extrapolates the chip's own AVS-trimmed voltage at 1.1 GHz from
-the top remaining rows, and adds a proportional 50 mV / 100 MHz slope for the
-exact target (not rounded to a 100 MHz bucket). If the chip table is steeper,
-that measured slope is used instead, capped at 75 mV / 100 MHz. The result is
-rounded upward to the 6.25 mV PMIC step. A chip with more AVS margin ends up
-with a lower voltage. If the live table cannot be read, the helper falls back
-to the saved stock snapshot against the vendor worst-case table. This is a
-conservative estimate from the available vendor/device tables, not a guarantee
-of stability on every chip. The little cluster does the same with its own CPU
-LUT, and each ramp step is written together with that step's voltage. The
-big cluster stays on its stock voltage.
-
-Voltages in the config are raw units of 10 uV, so `80625` is 806.25 mV. The
-WebUI shows the derived voltage in mV and volts below the raw field.
-
-## Config
-
-Everything lives in `config/config.prop` and is plain `KEY=VALUE`. The ones you
-will actually touch:
-
-| Key | What it does |
+| Control | Behavior |
 |---|---|
-| `AUTO_APPLY` | Apply the profile at boot (default `0`) |
-| `AUTO_GPU`, `AUTO_CPU` | Which side the boot apply touches |
-| `GPU_TARGET_KHZ` | GPU clock |
-| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | CPU clocks |
-| `GPU_VOLT_OFFSET_RAW` | Manual GPU voltage trim, -2500 to +6250 |
-| `CPU_VOLT_OFFSET_RAW` | Manual little-cluster trim, +-5000 |
-| `GPU_FAULT_GUARD` | Restore stock if Mali faults show up after an apply |
+| GPU | Pick a preset or enter 1000-1700 MHz, then **Apply GPU** |
+| CPU | Pick little and big cluster presets, then **Apply CPU** |
+| Apply on boot | Reapplies the saved profile after each boot |
+| Restore stock | Returns to stock clocks for the current boot |
+| Advanced presets | Unlocks the clocks listed below |
 
-`config/device_profile.prop` holds the model list and the One UI check.
-`config/extra_crcs.map` holds CRCs for the vmlinux symbols that no stock
-vendor module references (three bus/device helpers and four kprobe symbols).
-They are the same on the supported One UI 9 MT6789 kernels; everything else
-comes from the phone's own modules.
+A clock is saved only after it applies successfully.
 
-### Trimming voltage
+### Clock ranges
 
-Two chips of the same model do not need the same voltage. To save a little, lower
-`GPU_VOLT_OFFSET_RAW` one step at a time (-625 is about 6 mV), run something heavy
-on the GPU for 10 to 15 minutes, and check `dmesg` for Mali faults after each
-step. When one shows up, go back two steps and stay there. Do the testing with
-`AUTO_APPLY=0` and apply by hand, so a hang is fixed by a reboot. Leave the CPU
-voltage alone unless you have a reason; a CPU that gets too little voltage
-resets the phone without leaving a log.
-
-`sh scripts/gpu_auto_volt.sh <khz> explain` prints the margin, slope, trim,
-source and mV values behind a result.
-
-### Power
-
-The overclock only costs extra power while a core or the GPU is actually sitting
-on the top OPP. Idle and light loads run on the stock OPPs, so idle drain should
-not change noticeably. At full load, dynamic power goes roughly with voltage
-squared times clock. For the GPU on the test unit, compared with stock
-(1.003 GHz at 762 mV):
-
-| GPU clock | Voltage | Clock | Power at full load |
+| | Default | Standard | Advanced |
 |---|---|---|---|
-| 1.1 GHz | 806.25 mV | x1.10 | about x1.2 |
-| 1.2 GHz | 856.25 mV | x1.20 | about x1.5 |
-| 1.3 GHz | 906.25 mV | x1.30 | about x1.8 |
-| 1.4 GHz | 956.25 mV | x1.40 | about x2.2 |
-| 1.5 GHz | 1006.25 mV | x1.50 | about x2.6 |
-| 1.6 GHz | 1056.25 mV | x1.60 | about x3.1 |
-| 1.7 GHz | 1106.25 mV | x1.70 | about x3.6 |
+| GPU | 1.1 GHz | 1.0-1.6 GHz | up to 1.7 GHz |
+| CPU little | 2.1 GHz | 2.0-2.6 GHz | 2.7, 2.8 GHz |
+| CPU big | 2.3 GHz | 2.2-2.5 GHz | 2.55 GHz |
 
-These are estimates from the voltages, not measurements. The point is that the
-clock you pick matters far more than a voltage trim (12.5 mV off saves about
-3%). For daily use stay at 1.1 or 1.2 GHz and keep 1.4 GHz and up for short
-sessions. The CPU follows the same rule: each step up the little cluster costs
-more than the one before it.
+Stock clocks on the A07 are 1.003 GHz (GPU) and 2.0 / 2.2 GHz (little / big).
 
-## Limits
+### Turning Advanced presets off
 
-Everything here comes from one A07 unit. A different device, or another chip of
-the same model, may stop earlier or later.
+- The WebUI lowers any Advanced selection to the highest standard clock. This does not change the running clocks until you press **Apply**.
+- If the saved boot profile contains an Advanced clock, boot apply uses a tested fallback instead: GPU capped at 1.6 GHz and CPU at 2.1 / 2.3 GHz. The saved profile is not modified.
 
-- **GPU up to 1.7 GHz**: the GPU regulator follows the per-chip LUT above 1.0 V, so 1.5-1.7 GHz are no longer clamped at 1.0 V. On the test unit 1.6 GHz held 1600 MHz for 180 s of Chrome WebGL Aquarium with 20,000 fish (22 fps), and 1.7 GHz @ 1106.25 mV held 1700 MHz for 60 s (20,000 fish, 21 fps, battery max 37.5 C, zero Mali faults); 1.6/1.65/1.675 GHz each held 30 s. Earlier 1.7 GHz Mali `0x4002` faults were caused by the old 1.0 V clamp, not the clock itself. Do not pair GPU 1.5/1.6 GHz or higher with CPU 2.4/2.5 GHz or higher on continuous load before that combination is proven safe.
-- **High CPU + high GPU pairing**: CPU 2.4/2.5 GHz alone passed a 150 s
-  8-thread soak. Pairing it with GPU 1.5/1.6 GHz hard-reset this unit about 7 s
-  after the GPU apply, with no panic or Mali fault, so it looks like a
-  power/PMIC limit. For a high-clock GPU pairing on the test unit use CPU
-  2.1/2.3 GHz + GPU 1.6 GHz: that pairing passed CPU-only, GPU-only, and
-  combined WebGL/CPU stress. The 1.5/1.6 GHz+ GPU with 2.4/2.5 GHz+ CPU
-  combination has not been re-tested since the voltage ceiling was raised.
-- **Little 2.5-2.8 GHz** were validated one step at a time with big at stock
-  2.2 GHz, GPU stock, and 8x `yes` for 15 s per clock. The LUT row 0 requested
-  96875 (2.5), 99375 (2.6), 101250 (2.65), 102500 (2.7), 103750 (2.75) and
-  105000 (2.8) raw, and frequency held on every step. `vproc11` read back
-  capped at 1,000,000 uV (1.0 V) for 2.65-2.8 GHz even when the LUT asked for
-  more; treat that as an observed rail cap, not proof of extra margin.
-  Little 2.85 GHz (LUT 106875) rebooted/hard-reset the unit, so little is
-  hard-capped at 2.8 GHz. In the WebUI 2.5 and 2.6 GHz carry the `burst` tag;
-  2.7 and 2.8 GHz carry `burst` and `expert` and need the Advanced menu preset
-  toggle.
-- **Big 2.55 GHz** is the experimental stable limit: it held a 30 s CPU load
-  (AP max 43.8 C). Big 2.6 GHz froze/hard-reset the unit. `vproc12` is
-  EEM/MCUPM managed and its LUT voltage field does not drive it, so big is
-  hard-capped at 2.55 GHz and stays on its stock voltage. In the WebUI it
-  carries `burst` and `max` and needs the Advanced menu preset toggle. The
-  module's absolute CPU cap is now 2.8 GHz.
-- **Stale MAX QoS requests**: a request left strictly between the row below the top and the new OC top is now found in the full QoS list and moved to the OC top, even when `policy->max` itself looks fine because it resolved to row 1. Real caps at or below row 1 (thermal throttling, your own lock) are left alone. See `PORT_NOTES_MT6789.md` for details.
-- The thermal policy starts pulling clocks down once the SoC is warm, normally
-  around 45 to 50 C.
+> [!CAUTION]
+> Do not combine GPU 1.5 GHz or higher with CPU 2.4 GHz or higher under sustained load. GPU 1.6 GHz with CPU 2.4 / 2.5 GHz hard-reset the test unit within about 7 seconds. All of these are standard presets, so the WebUI allows the combination.
 
-## Check and restore
+## Configuration
 
-```sh
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/verify.sh"
-su -c "tail -n 80 /data/adb/modules/oc_mt6789_g99/state/load.log"
-```
+Settings are stored as `KEY=VALUE` pairs in `config/config.prop` inside the module directory (usually `/data/adb/modules/oc_mt6789_g99/`).
 
-A good boot shows `module: loaded`, `gpu_oc_result=OK: ...` and
-`cpu_oc_result=OK: ...`. The `gpu_oc_apply` and `cpu_oc_apply` parameters always
-read back `0`, so read the result strings instead.
+| Key | Purpose |
+|---|---|
+| `AUTO_APPLY` | Master switch for boot apply |
+| `AUTO_GPU`, `AUTO_CPU` | Which side is applied at boot |
+| `ADVANCED_PRESETS` | Allows Advanced clocks at boot |
+| `GPU_TARGET_KHZ` | GPU clock |
+| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | CPU clocks, rounded to 50 MHz |
+| `GPU_VOLT_OFFSET_RAW` | GPU voltage trim, -2500 to +6250 |
+| `CPU_VOLT_OFFSET_RAW` | Little-cluster voltage trim, -5000 to +5000 |
+| `GPU_FAULT_GUARD` | Restores stock if Mali faults appear after an apply |
+
+Accepted models and the One UI check are defined in `config/device_profile.prop`.
+
+## Voltage
+
+Raw voltage units are 10 uV (`80625` = 806.25 mV).
+
+- **GPU:** derived from the chip's AVS-trimmed table, about 50 mV per 100 MHz above 1.1 GHz, capped at 75 mV per 100 MHz for steeper chips.
+- **CPU little:** derived from the chip's CPU LUT and written once per clock step.
+- **CPU big:** kept at stock.
+
+To undervolt the GPU, lower `GPU_VOLT_OFFSET_RAW` by 625 at a time, stress-test for 10-15 minutes and check `dmesg` for Mali faults. After the first fault, go back two steps. Keep `AUTO_APPLY=0` while testing.
+
+Estimated GPU power at full load, relative to stock:
+
+| Clock | 1.1 | 1.2 | 1.3 | 1.4 | 1.5 | 1.6 | 1.7 GHz |
+|---|---|---|---|---|---|---|---|
+| Power | 1.2x | 1.5x | 1.8x | 2.2x | 2.6x | 3.1x | 3.6x |
+
+These are calculated from voltage and clock, not measured. For daily use, 1.1-1.2 GHz is recommended.
+
+## Diagnostics and recovery
 
 ```sh
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/restore_oc.sh"        # both
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/restore_oc.sh gpu"    # GPU only
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/restore_oc.sh cpu"    # CPU only
+M=/data/adb/modules/oc_mt6789_g99
+su -c "sh $M/scripts/verify.sh"
+su -c "tail -n 80 $M/state/load.log"
+su -c "sh $M/scripts/restore_oc.sh"          # add gpu or cpu to restore one side
+su -c "sh $M/scripts/selftest.sh"            # read-only checks
+su -c "sh $M/scripts/selftest.sh apply"      # apply, record, restore
+su -c "sh $M/scripts/selftest.sh watch 60"   # record during a workload
 ```
 
-To test a build on your phone, run the self-test and send the log
-(`/sdcard/oc_selftest.log`):
+- A successful apply reports `OK:` in `gpu_oc_result` and `cpu_oc_result`.
+- If the phone does not stay up for 180 seconds after a boot apply, `AUTO_APPLY` is set to `0`.
+- After two failed load attempts the module stops loading. Fix the cause, then delete `state/boot_attempts`.
+- The loaded `.ko` cannot be unloaded. Disable the module and reboot to remove it.
 
-```sh
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/selftest.sh"          # read-only checks
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/selftest.sh apply"    # apply, time, record, restore
-su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/selftest.sh watch 60" # record while you run a game
-```
+## Building
 
-`apply` raises clocks using `config/config.prop`, so keep `AUTO_APPLY=0` while
-testing. Add `keep` to leave the overclock on afterwards.
+Run the **Build (Samsung MT6789 / One UI 9 / Linux 6.12)** workflow with your phone's `uname -r` as `kernel_release`. It builds the kernel module, `kopatch` and the WebUI, and uploads a flashable zip.
 
-Restore only lasts for the current boot. To stop applying at boot, set
-`AUTO_APPLY=0`.
-
-The loaded `.ko` is permanent and cannot be `rmmod`ed. Reboot to drop it from
-memory, and disable or remove the module in KernelSU Manager so it does not load
-again.
-
-If the module fails to load twice in a row, the bootloop guard stops trying.
-Delete `state/boot_attempts` in the module folder to let it try again after you have
-fixed the cause.
-
-## Build
-
-The `.ko` has to be built against a kernel tree with the same GKI base, Clang and
-CFI settings as the phone. The easy way is the GitHub Actions workflow: run
-**Build (Samsung MT6789 / One UI 9 / Linux 6.12)** with your phone's `uname -r`
-as `kernel_release`. It syncs the GKI `common-android16-6.12-2026-03` tree
-(Linux 6.12.69), configures it from `config/mt6789_6.12.69.config` (the A07
-unit's `/proc/config.gz`, used as the shared base), builds the module and the
-`kopatch` tool, and uploads the flashable zip as an artifact. It also builds
-the WebUI from `webui/` (Preact + TypeScript + Vite) and copies `webui/dist`
-into the module's `webroot/`. The Manrope and Roboto Mono fonts are bundled as
-local WOFF2 assets, so the WebUI needs no network access.
-
-The build does not run a vmlinux build and does not pin CRCs to one firmware.
-`config/Module.symvers` is the module's imported-symbol table: it lets modpost
-emit the `__versions` and extended version sections. On the phone, `kopatch`
-replaces those CRCs with the device's own values (or `extra_crcs.map`), prunes
-anything still missing, and rewrites `vermagic` to `uname -r`. If you add a
-new kernel symbol to the module source, add it to `config/Module.symvers` as
-well.
-
-To build by hand against your own tree:
+Manual build against a prepared kernel tree (`CONFIG_KALLSYMS_ALL=y`):
 
 ```sh
 make KDIR=~/OSS/common WORKSPACE=~/OSS
 make check-clang KDIR=~/OSS/common WORKSPACE=~/OSS
+(cd webui && npm install && npm run build)
 ```
 
-`KDIR` must be a configured, prepared kernel tree whose `Module.symvers` covers
-the symbols listed in `config/Module.symvers`, and `CONFIG_KALLSYMS_ALL=y` is
-required. The zip is `ksu_module/` plus the built module renamed to
-`oc_mt6789.ko`, with `webroot/` populated from `webui/dist` (build it with
-`npm install && npm run build` inside `webui/`). More detail is in
-`ksu_module/README.md`, and the per-device test data is in
-`PORT_NOTES_MT6789.md`.
+Add any new kernel symbol used by the module to `config/Module.symvers`.
 
-## Source and license
+## Documentation
 
-Module source, `kopatch` and the WebUI are in this repo under GPL-2.0, see
-`LICENSE`. Samsung publishes the A07 kernel source at the
-[Samsung Open Source Release Center](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F);
-the sibling models are listed the same way. Credits for the original module and
-the 6.12 port are in `CREDITS.md`.
+- [`ksu_module/README.md`](ksu_module/README.md): module internals
+- [`PORT_NOTES_MT6789.md`](PORT_NOTES_MT6789.md): test data and engineering notes (Indonesian)
+- [`CREDITS.md`](CREDITS.md): attribution
 
-## Reporting bugs
+## Bug reports
 
-Telegram [@f0xs1xsrc](https://t.me/f0xs1xsrc) or a GitHub issue. Please include
-the phone model, One UI version and build number, `uname -r`, the model string
-from `getprop ro.product.model`, the module version, the output of `verify.sh`,
-the last 80 lines of `load.log`, the `cpu_lut_table` dump, and what you changed
-in the WebUI.
+Open a GitHub issue or contact [@f0xs1xsrc](https://t.me/f0xs1xsrc). Include the model, One UI build, `uname -r`, module version, `verify.sh` output, the last 80 lines of `load.log`, the `cpu_lut_table` dump and the steps to reproduce.
 
-## Disclaimer
+## License
 
-This force-loads a kernel module that writes to live kernel structures and
-hardware registers. Overclocking can cause instability, GPU hangs, data loss,
-overheating or a bootloop. Change things in small steps, stress-test, and keep a
-way to recover. The risk is yours.
+GPL-2.0. See [`LICENSE`](LICENSE). Samsung kernel sources are available from the [Samsung Open Source Release Center](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F).

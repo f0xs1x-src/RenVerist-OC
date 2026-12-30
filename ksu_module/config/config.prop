@@ -11,6 +11,10 @@
 #   1 = apply the profile below on every boot, honouring AUTO_GPU / AUTO_CPU
 AUTO_APPLY=0
 
+# Set by the WebUI "Advanced presets" switch. While 0, a boot apply never uses
+# GPU > 1600000, little > 2600000 or big > 2500000 kHz.
+ADVANCED_PRESETS=0
+
 # Config revision. Revision 5: GPU voltage and CPU one-shot voltage are fixed
 # policy (no switches), the GPU fallback voltage is the worst-case value, and
 # the CPU voltage reassert helper is off by default.

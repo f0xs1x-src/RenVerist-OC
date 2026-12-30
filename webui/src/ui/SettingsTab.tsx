@@ -1,7 +1,7 @@
 import { ACCENTS } from "../config/constants";
 import { useStore } from "../hooks/useStore";
 import { advancedStore, setAdvancedPresets } from "../store/advanced";
-import { deviceStore } from "../store/device";
+import { clampToBasicPresets, deviceStore } from "../store/device";
 import { openModal } from "../store/modal";
 import { applyAccent, applyTheme, themeStore } from "../store/theme";
 
@@ -13,21 +13,19 @@ export function SettingsTab() {
   const toggleAdvancedPresets = () => {
     if (advanced.enabled) {
       setAdvancedPresets(false);
+      void clampToBasicPresets();
       return;
     }
     openModal(
-      "Warning: Extra OC Presets",
-      "DWYOR (do it at your own risk).\n\n" +
-        "Enabling this adds extra presets to the OC menu:\n" +
-        "• GPU 1.65 GHz — unstable\n" +
-        "• GPU 1.7 GHz — unstable, experimental\n" +
-        "• CPU little 2.7 GHz and 2.8 GHz — burst, expert\n" +
-        "• CPU big 2.55 GHz — burst, max\n\n" +
-        "It also raises the manual GPU target limit from 1600 to 1700 MHz. " +
-        "Higher clocks push voltage and thermal limits and can cause " +
-        "instability, crashes, reboots or hardware damage.\n\n" +
-        "The OK button unlocks after 10 seconds. If you close this popup, " +
-        "the feature stays off.",
+      "Enable advanced presets",
+      "Adds clocks outside the standard range:\n" +
+        "• GPU 1.65 and 1.7 GHz\n" +
+        "• Little cores 2.7 and 2.8 GHz\n" +
+        "• Big cores 2.55 GHz\n" +
+        "• Manual GPU limit raised to 1700 MHz\n\n" +
+        "These can cause crashes, reboots or hardware damage. " +
+        "Use at your own risk.\n\n" +
+        "OK unlocks after 10 seconds.",
       {
         countdown: 10,
         confirm: {
@@ -40,8 +38,11 @@ export function SettingsTab() {
 
   const openDocs = () => {
     openModal(
-      "RenVerist Documentation",
-      "GPU voltage is always automatic and follows your chip's AVS trim. The CPU little-cluster voltage is derived and written once per 100 MHz step (one-shot); there is no persistent voltage writer. A new clock is saved to the config only after it applied successfully."
+      "Documentation",
+      "GPU voltage is set automatically from your chip's factory trim. " +
+        "Little-core voltage is derived and written once per clock step.\n\n" +
+        "A clock is saved only after it applies successfully. With advanced presets off, " +
+        "boot apply falls back to safe clocks if the saved profile uses an advanced one."
     );
   };
 
@@ -49,15 +50,12 @@ export function SettingsTab() {
     const infoVer = device.ready ? "v" + device.version : "-";
     openModal(
       "About RenVerist",
-      `Module: RenVerist (oc_mt6789_g99, ${infoVer}). WebUI for GPU/CPU clock & voltage control on MediaTek MT6789 through KernelSU Manager.`
+      `RenVerist ${infoVer}\nGPU and CPU clock control for MediaTek MT6789, via KernelSU.`
     );
   };
 
   const openCoffee = () => {
-    openModal(
-      "Buy Me a Coffee",
-      "Thank you for using RenVerist! You can add your own Saweria / BuyMeACoffee link in the #btnCoffee handler inside index.html."
-    );
+    openModal("Support the project", "Thank you for using RenVerist.");
   };
 
   return (
