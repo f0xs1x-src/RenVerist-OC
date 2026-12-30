@@ -4,28 +4,18 @@ import { closeModal, modalStore } from "../store/modal";
 
 export function Modal() {
   const modal = useStore(modalStore);
-  const [remaining, setRemaining] = useState(0);
+  const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
-    if (!modal.open || !modal.countdown) {
-      setRemaining(0);
-      return;
-    }
-    setRemaining(modal.countdown);
-    const id = window.setInterval(() => {
-      setRemaining((value) => {
-        if (value <= 1) {
-          window.clearInterval(id);
-          return 0;
-        }
-        return value - 1;
-      });
-    }, 1000);
+    if (!modal.open || !modal.confirm || !modal.readyAt) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(id);
-  }, [modal.open, modal.countdown, modal.title, modal.body]);
+  }, [modal.open, modal.confirm, modal.readyAt]);
 
   const confirm = modal.confirm;
-  const locked = remaining > 0;
+  const locked = Boolean(confirm && modal.readyAt && now < modal.readyAt);
+  const remaining = modal.readyAt ? Math.max(0, Math.ceil((modal.readyAt - now) / 1000)) : 0;
 
   const onConfirm = () => {
     if (locked || !confirm) return;

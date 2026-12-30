@@ -16,6 +16,7 @@ interface ModalState {
   body: string;
   confirm: ModalAction | null;
   countdown: number;
+  readyAt: number;
 }
 
 export const modalStore = createStore<ModalState>({
@@ -24,18 +25,21 @@ export const modalStore = createStore<ModalState>({
   body: "Body",
   confirm: null,
   countdown: 0,
+  readyAt: 0,
 });
 
 export function openModal(title: string, body: string, options?: ModalOptions): void {
+  const countdown = options?.countdown ?? 0;
   modalStore.set({
     open: true,
     title,
     body,
     confirm: options?.confirm ?? null,
-    countdown: options?.countdown ?? 0,
+    countdown,
+    readyAt: countdown > 0 ? Date.now() + countdown * 1000 : 0,
   });
 }
 
 export function closeModal(): void {
-  modalStore.set({ open: false, confirm: null, countdown: 0 });
+  modalStore.set({ open: false, confirm: null, countdown: 0, readyAt: 0 });
 }
