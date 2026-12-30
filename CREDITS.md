@@ -7,7 +7,8 @@ Samsung MT6789 port of the `overclock_mt6789` KernelSU module. Distributed under
 | Author | Contribution | Source |
 |---|---|---|
 | **Anomali1304** and contributors | Original module for the POCO M5 (`rock`, Linux 5.10): GPU OPP table and `cpufreq-hw` LUT approach, parameter design | [Overclock_MT6789](https://github.com/Anomali1304/Overclock_MT6789) (GPL-2.0) |
-| **mylove90** | Linux 6.12 port, verification against SM-A155F sources, KernelSU packaging, `kopatch`, original WebUI | [UltraLemon](https://github.com/mylove90/UltraLemon), branch `v6.12` (GPL-2.0) |
+| **Lemon UI ROM** | Linux 6.12 port of the module | [UltraLemon based](https://github.com/Lemon-UI-Rom/UltraLemon-), [Telegram](https://t.me/lemonuiromupdates) |
+| **mylove90** | KernelSU zip packaging, `kopatch`, testing on the Galaxy A15 | [UltraLemon](https://github.com/mylove90/UltraLemon), branch `v6.12` (GPL-2.0) |
 | **f0xs1x-src** | Samsung G99 port, developed on the Galaxy A07 4G | [GitHub](https://github.com/f0xs1x-src/overclock-mt6789), [Telegram](https://t.me/f0xs1xsrc) |
 
 ### Samsung port contributions
