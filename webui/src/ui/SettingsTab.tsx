@@ -122,10 +122,10 @@ export function SettingsTab() {
         </div>
       </div>
 
-      <div class="card">
-        <div class="chead"><h2>Advanced menu preset</h2></div>
+      <div class="card advanced-card">
         <div class="switch-row advanced-switch">
           <div class="advanced-copy">
+            <span class="advanced-title">Advanced menu preset</span>
             <small>Extra OC presets and higher manual GPU limits</small>
           </div>
           <button
