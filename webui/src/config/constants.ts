@@ -6,6 +6,7 @@ export const PARAMS_PATH = "/sys/module/overclock_mt6789/parameters";
 export const TAB_ORDER = ["tab-status", "tab-oc", "tab-settings"] as const;
 
 export const GPU_MIN_KHZ = 1000000;
+export const GPU_BASE_MAX_KHZ = 1600000;
 export const GPU_MAX_KHZ = 1700000;
 export const THEME_KEY = "oc_theme";
 export const ACCENT_KEY = "oc_accent";
@@ -51,7 +52,7 @@ export const PRESETS: Record<PickerKind, PresetOption[]> = {
     { val: 1400000, label: "1.4 GHz" },
     { val: 1500000, label: "1.5 GHz" },
     { val: 1600000, label: "1.6 GHz" },
-    { val: 1650000, label: "1.65 GHz", tags: ["unstable", "experimental"], advanced: true },
+    { val: 1650000, label: "1.65 GHz", tags: ["unstable"], advanced: true },
     { val: 1700000, label: "1.7 GHz", tags: ["unstable", "experimental"], advanced: true },
   ],
   little: [
@@ -60,7 +61,7 @@ export const PRESETS: Record<PickerKind, PresetOption[]> = {
     { val: 2200000, label: "2.2 GHz" },
     { val: 2300000, label: "2.3 GHz" },
     { val: 2400000, label: "2.4 GHz" },
-    { val: 2500000, label: "2.5 GHz" },
+    { val: 2500000, label: "2.5 GHz", tag: "burst" },
     { val: 2600000, label: "2.6 GHz", tag: "burst" },
     { val: 2700000, label: "2.7 GHz", tags: ["burst", "expert"], advanced: true },
     { val: 2800000, label: "2.8 GHz", tags: ["burst", "expert"], advanced: true },

@@ -1,5 +1,6 @@
-import { OC_STATUS } from "../config/constants";
+import { GPU_BASE_MAX_KHZ, GPU_MAX_KHZ, OC_STATUS } from "../config/constants";
 import { useStore } from "../hooks/useStore";
+import { advancedStore } from "../store/advanced";
 import {
   applyCpu,
   applyGpu,
@@ -33,8 +34,10 @@ function BusyContent() {
 
 export function OcTab() {
   const state = useStore(deviceStore);
+  const advanced = useStore(advancedStore);
   const { kind } = useStore(pickerStore);
   const ready = state.ready;
+  const gpuMaxMhz = (advanced.enabled ? GPU_MAX_KHZ : GPU_BASE_MAX_KHZ) / 1000;
   const gpuKhz = ready ? gkKhzFromInput(state.gpuInput) : 1100000;
   const gpuLabel = gpuPresetLabel(gpuKhz);
   const littleLabel = cpuPresetLabel("little", state.littleKhz);
@@ -94,7 +97,7 @@ export function OcTab() {
             pattern="[0-9]*"
             maxLength={4}
             autoComplete="off"
-            placeholder="1000 - 1700"
+            placeholder={`1000 - ${gpuMaxMhz}`}
             value={state.gpuInput}
             onInput={(e) => {
               const el = e.currentTarget;
@@ -186,11 +189,11 @@ export function OcTab() {
 
         <div class="hint">
           Little voltage is derived automatically and written once per step.
-          GPU is validated up to 1.7 GHz. Little is validated up to 2.8 GHz
-          (2.6-2.8 GHz are burst presets). Big is validated up to 2.5 GHz;
-          2.55 GHz is experimental. Do not pair CPU 2.4/2.5 GHz or higher with
-          GPU 1.5/1.6 GHz or higher on continuous load before that combination
-          is proven safe.
+          GPU is validated up to 1.6 GHz; 1.65/1.7 GHz are advanced presets.
+          Little is validated up to 2.5 GHz; 2.6-2.8 GHz are burst presets.
+          Big is validated up to 2.5 GHz; 2.55 GHz is an advanced preset. Do
+          not pair CPU 2.4/2.5 GHz or higher with GPU 1.5/1.6 GHz or higher on
+          continuous load before that combination is proven safe.
         </div>
 
         <div class="btns">

@@ -1,8 +1,9 @@
-import { GPU_MAX_KHZ, GPU_MIN_KHZ, PRESETS } from "../config/constants";
+import { GPU_BASE_MAX_KHZ, GPU_MAX_KHZ, GPU_MIN_KHZ, PRESETS } from "../config/constants";
 import { readModuleInfo, revertConfig, writeConfig } from "../services/device";
 import { gpuAutoVolt, restoreOc, runApplyJob } from "../services/oc";
 import type { BusyKind, ConfigMap, ParamState, PickerKind } from "../types";
 import { createStore } from "../utils/createStore";
+import { advancedStore } from "./advanced";
 import {
   errorText,
   getParam,
@@ -66,6 +67,10 @@ export const deviceStore = createStore<DeviceState>({
 let gpuVoltSeq = 0;
 let gpuDebounce = 0;
 let lastGpuInfo = "";
+
+function gpuMaxKhz(): number {
+  return advancedStore.get().enabled ? GPU_MAX_KHZ : GPU_BASE_MAX_KHZ;
+}
 
 function normalizePreset(kind: Exclude<PickerKind, "gpu">, value: unknown): number {
   const numeric = +value;
@@ -137,7 +142,7 @@ export async function loadDevice(): Promise<void> {
 }
 
 export function setGpuInput(raw: string): string {
-  const value = sanitizeGpuInput(raw);
+  const value = sanitizeGpuInput(raw, gpuMaxKhz());
   deviceStore.set({ gpuInput: value });
   window.clearTimeout(gpuDebounce);
   if (value.length === 4 && +value >= GPU_MIN_KHZ / 1000) {
@@ -149,7 +154,7 @@ export function setGpuInput(raw: string): string {
 }
 
 export function commitGpuInput(raw: string): string {
-  let value = sanitizeGpuInput(raw);
+  let value = sanitizeGpuInput(raw, gpuMaxKhz());
   if (value !== "" && +value < GPU_MIN_KHZ / 1000) value = String(GPU_MIN_KHZ / 1000);
   deviceStore.set({ gpuInput: value });
   window.clearTimeout(gpuDebounce);
@@ -158,6 +163,10 @@ export function commitGpuInput(raw: string): string {
 }
 
 export async function selectGpuPreset(val: number, label: string): Promise<void> {
+  if (val > gpuMaxKhz()) {
+    showToast("Enable Advanced menu preset for GPU above 1.6 GHz", "warn");
+    return;
+  }
   deviceStore.set({ gpuInput: String(Math.round(val / 1000)) });
   showToast(`GPU preset ${label} selected`, "ok");
   await refreshGpuVolt();
@@ -215,8 +224,14 @@ export async function applyGpu(): Promise<void> {
   await runBusy("gpu", "apply", "Applying GPU.", async () => {
     const state = deviceStore.get();
     const khz = gkKhzFromInput(state.gpuInput);
-    if (!khz || khz < GPU_MIN_KHZ || khz > GPU_MAX_KHZ) {
-      showToast("Target must be between 1000 and 1700 MHz", "warn");
+    const maxKhz = gpuMaxKhz();
+    if (!khz || khz < GPU_MIN_KHZ || khz > maxKhz) {
+      showToast(
+        khz > maxKhz && !advancedStore.get().enabled
+          ? "Enable Advanced menu preset for GPU above 1.6 GHz"
+          : `Target must be between ${GPU_MIN_KHZ / 1000} and ${maxKhz / 1000} MHz`,
+        "warn"
+      );
       return;
     }
     deviceStore.set({ gpuInput: String(Math.round(khz / 1000)) });
@@ -269,6 +284,13 @@ export async function applyCpu(): Promise<void> {
     const state = deviceStore.get();
     const ll = state.littleKhz || 0;
     const bb = state.bigKhz || 0;
+    if (!advancedStore.get().enabled && (ll > 2600000 || bb > 2500000)) {
+      showToast(
+        "Enable Advanced menu preset for CPU above little 2.6 GHz or big 2.5 GHz",
+        "warn"
+      );
+      return;
+    }
     const prev = {
       CPU_LITTLE_TARGET_KHZ: state.cfg.CPU_LITTLE_TARGET_KHZ,
       CPU_BIG_TARGET_KHZ: state.cfg.CPU_BIG_TARGET_KHZ,

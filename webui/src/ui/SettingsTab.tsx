@@ -11,18 +11,31 @@ export function SettingsTab() {
   const { theme, accent } = useStore(themeStore);
 
   const toggleAdvancedPresets = () => {
-    const next = !advanced.enabled;
-    setAdvancedPresets(next);
-    if (next) {
-      openModal(
-        "Advanced menu preset warning",
-        "Enabling this shows these extra presets in the OC menu:\n\n" +
-          "• GPU 1.65 GHz and 1.7 GHz — unstable, experimental\n" +
-          "• CPU little 2.7 GHz and 2.8 GHz — burst, expert\n" +
-          "• CPU big 2.55 GHz — burst, max\n\n" +
-          "Use them with caution."
-      );
+    if (advanced.enabled) {
+      setAdvancedPresets(false);
+      return;
     }
+    openModal(
+      "Warning: Extra OC Presets",
+      "DWYOR (do it at your own risk).\n\n" +
+        "Enabling this adds extra presets to the OC menu:\n" +
+        "• GPU 1.65 GHz — unstable\n" +
+        "• GPU 1.7 GHz — unstable, experimental\n" +
+        "• CPU little 2.7 GHz and 2.8 GHz — burst, expert\n" +
+        "• CPU big 2.55 GHz — burst, max\n\n" +
+        "It also raises the manual GPU target limit from 1600 to 1700 MHz. " +
+        "Higher clocks push voltage and thermal limits and can cause " +
+        "instability, crashes, reboots or hardware damage.\n\n" +
+        "The OK button unlocks after 10 seconds. If you close this popup, " +
+        "the feature stays off.",
+      {
+        countdown: 10,
+        confirm: {
+          label: "OK",
+          onClick: () => setAdvancedPresets(true),
+        },
+      }
+    );
   };
 
   const openDocs = () => {
@@ -114,7 +127,7 @@ export function SettingsTab() {
         <div class="switch-row advanced-switch">
           <div class="advanced-copy">
             <span class="advanced-title">Advanced menu preset</span>
-            <small>Show unstable, experimental, expert and max presets in the OC menu</small>
+            <small>Extra OC presets and higher manual GPU limits</small>
           </div>
           <button
             type="button"

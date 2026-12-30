@@ -54,9 +54,9 @@ export function gkKhzFromInput(value: string): number {
   return Number.isFinite(mhz) ? mhz * 1000 : 0;
 }
 
-export function sanitizeGpuInput(value: string): string {
+export function sanitizeGpuInput(value: string, maxKhz = GPU_MAX_KHZ): string {
   let v = String(value || "").replace(/\D/g, "").slice(0, 4);
-  if (v !== "" && +v > GPU_MAX_KHZ / 1000) v = String(GPU_MAX_KHZ / 1000);
+  if (v !== "" && +v > maxKhz / 1000) v = String(maxKhz / 1000);
   return v;
 }
 

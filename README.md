@@ -76,9 +76,11 @@ the KernelSU bridge).
   Auto Voltage is recalculated for the exact target as you type.
 - **CPU**: pick little (up to 2.8 GHz) and big (up to 2.55 GHz) presets and press Apply.
 - **Advanced menu preset**: turn this on in Settings to reveal the extra OC
-  presets. A warning popup lists them before use: GPU 1.65/1.7 GHz
-  (`unstable`, `experimental`), little 2.7/2.8 GHz (`burst`, `expert`) and big
-  2.55 GHz (`burst`, `max`). Off by default.
+  presets. The warning popup explains DWYOR and the presets, then unlocks OK
+  after 10 seconds; closing it leaves the feature off. It adds GPU 1.65 GHz
+  (`unstable`) and 1.7 GHz (`unstable`, `experimental`), little 2.7/2.8 GHz
+  (`burst`, `expert`) and big 2.55 GHz (`burst`, `max`). When off, the manual
+  GPU target stays capped at 1600 MHz.
 - **Restore**: puts GPU and CPU back to stock clocks for this boot.
 - Every Apply also writes `config/config.prop`, so the same values are used
   next time.
@@ -196,8 +198,9 @@ the same model, may stop earlier or later.
   capped at 1,000,000 uV (1.0 V) for 2.65-2.8 GHz even when the LUT asked for
   more; treat that as an observed rail cap, not proof of extra margin.
   Little 2.85 GHz (LUT 106875) rebooted/hard-reset the unit, so little is
-  hard-capped at 2.8 GHz. In the WebUI 2.6 GHz carries the `burst` tag; 2.7 and
-  2.8 GHz carry `burst` and `expert` and need the Advanced menu preset toggle.
+  hard-capped at 2.8 GHz. In the WebUI 2.5 and 2.6 GHz carry the `burst` tag;
+  2.7 and 2.8 GHz carry `burst` and `expert` and need the Advanced menu preset
+  toggle.
 - **Big 2.55 GHz** is the experimental stable limit: it held a 30 s CPU load
   (AP max 43.8 C). Big 2.6 GHz froze/hard-reset the unit. `vproc12` is
   EEM/MCUPM managed and its LUT voltage field does not drive it, so big is
