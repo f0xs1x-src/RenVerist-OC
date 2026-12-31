@@ -3,11 +3,10 @@ WORKSPACE ?= $(HOME)/OSS
 ARCH      := arm64
 
 obj-m := overclock_mt6789.o
-overclock_mt6789-y := src/overclock_mt6789.o
 
 SRC_DIR     := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 OC_VERSION  := 1.0.0
-OC_BUILD_ID ?= $(OC_VERSION)-$(shell sha256sum $(SRC_DIR)src/overclock_mt6789.c 2>/dev/null | cut -c1-8)
+OC_BUILD_ID ?= $(OC_VERSION)-$(shell sha256sum $(SRC_DIR)overclock_mt6789.c 2>/dev/null | cut -c1-8)
 
 CLANG_PREBUILT_BIN := $(shell \
   grep -E "^CLANG_PREBUILT_BIN=" $(WORKSPACE)/common/build.config.common \
@@ -26,7 +25,6 @@ CROSS_COMPILE := aarch64-linux-gnu-
 LLVM          := 1
 
 ccflags-y := \
-  -I$(SRC_DIR) \
   --target=aarch64-linux-gnu \
   -fno-sanitize=shadow-call-stack \
   -Wno-unused-variable \

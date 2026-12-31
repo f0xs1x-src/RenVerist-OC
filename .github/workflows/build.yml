@@ -6,7 +6,7 @@ on:
   push:
     branches: ['**']
     paths:
-      - 'src/**'
+      - 'overclock_mt6789.c'
       - 'Makefile'
       - 'config/**'
       - 'ksu_module/**'
@@ -14,7 +14,7 @@ on:
       - '.github/workflows/build.yml'
   pull_request:
     paths:
-      - 'src/**'
+      - 'overclock_mt6789.c'
       - 'Makefile'
       - 'config/**'
       - 'ksu_module/**'
