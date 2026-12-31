@@ -12,7 +12,7 @@
 | `service.sh` | Load saat boot |
 | `uninstall.sh` | Balikin stock dan bersih-bersih |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | Apply atau balikin clock |
-| `scripts/gpu_auto_volt` | Hitung voltase GPU (hasil kompilasi Rust `scripts/src/gpu_auto_volt.rs`) |
+| `scripts/gpu_auto_volt` | Hitung voltase GPU (hasil kompilasi Rust `scripts/src/main.rs`) |
 | `scripts/oc_lib.sh` | Variabel dan helper bersama |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Diagnostik |
 | `config/` | Setting, perangkat yang diizinkan, CRC tambahan |

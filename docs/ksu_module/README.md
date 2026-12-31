@@ -13,7 +13,7 @@ What's inside the KernelSU module. The bundled `overclock_mt6789.ko` ships unpat
 | `uninstall.sh` | Restores stock and cleans up the module files |
 | `scripts/apply_oc.sh` | Applies the GPU/CPU profile |
 | `scripts/restore_oc.sh` | Puts stock clocks back |
-| `scripts/gpu_auto_volt` | Works out the GPU voltage (built from Rust `scripts/src/gpu_auto_volt.rs`) |
+| `scripts/gpu_auto_volt` | Works out the GPU voltage (built from Rust `scripts/src/main.rs`) |
 | `scripts/oc_lib.sh` | Shared variables and helpers |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Diagnostics |
 | `config/config.prop` | Clocks, voltage and boot settings |

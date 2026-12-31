@@ -118,7 +118,7 @@ jobs:
           rustc --edition 2021 -O --target aarch64-linux-android \
             -C linker="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" \
             -C strip=symbols \
-            src/gpu_auto_volt.rs -o gpu_auto_volt
+            src/main.rs -o gpu_auto_volt
           file gpu_auto_volt
           readelf -h gpu_auto_volt | grep -E 'Class:|Machine:'
 

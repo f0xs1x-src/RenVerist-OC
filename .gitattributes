@@ -19,5 +19,4 @@ Makefile text eol=lf
 # Binary assets
 *.ko binary
 *.woff2 binary
-ksu_module/scripts/gpu_auto_volt binary
 ksu_module/bin/kopatch binary
