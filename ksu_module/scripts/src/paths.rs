@@ -26,6 +26,25 @@ fn moddir_from_exe(exe: &Path) -> Option<PathBuf> {
 }
 
 impl Paths {
+    /// Runtime vendor signed AVS tables first, then the module's read-only
+    /// mirror and finally the older MediaTek proc location.
+    pub fn signed_sources(&self) -> Vec<PathBuf> {
+        vec![
+            PathBuf::from("/proc/gpufreqv2/gpu_signed_opp_table"),
+            self.params_dir.join("gpu_signed_opp_table"),
+            PathBuf::from("/proc/gpufreq/gpu_signed_opp_table"),
+        ]
+    }
+
+    /// Live working OPP tables (stock snapshot fallback and capture).
+    pub fn working_sources(&self) -> Vec<PathBuf> {
+        vec![
+            PathBuf::from("/proc/gpufreqv2/gpu_working_opp_table"),
+            PathBuf::from("/proc/gpufreq/gpu_working_opp_table"),
+            self.params_dir.join("gpu_opp_table"),
+        ]
+    }
+
     pub fn new() -> Self {
         // /proc/self/exe is the reliable source on Android. Fall back to argv[0]
         // when /proc is unavailable (for example inside a minimal chroot).

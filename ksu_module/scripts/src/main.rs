@@ -43,13 +43,14 @@ fn run() -> Result<(), i32> {
 
     capture_stock(&paths);
 
-    let (base, base_src, top) = resolve_base(&paths);
+    let resolved = resolve_base(&paths);
+    let base = resolved.base;
     if base <= 0 {
         println!("ERR: no per-chip GPU voltage source; apply once at stock or set GPU_VOLT_AUTO=0");
         return Err(1);
     }
 
-    let step = chip_step(&top);
+    let step = chip_step(&resolved.top);
     let mut out = if target <= BASE_KHZ {
         base
     } else {
@@ -78,16 +79,17 @@ fn run() -> Result<(), i32> {
     let avs_margin = ANCHOR_1100_VOLT - base;
     if args.get(2).map(String::as_str) == Some("explain") {
         eprintln!(
-            "explain: avs_margin={} base_1.1GHz={} step_per_100MHz={} offset={} source={} avs_margin_mv={} base_1.1GHz_mv={} step_per_100MHz_mv={} offset_mv={}",
+            "explain: avs_margin={} base_1.1GHz={} step_per_100MHz={} offset={} source={} avs_margin_mv={} base_1.1GHz_mv={} step_per_100MHz_mv={} offset_mv={} source_path={}",
             avs_margin,
             base,
             step,
             offset,
-            base_src,
+            resolved.source,
             fmt_mv(avs_margin),
             fmt_mv(base),
             fmt_mv(step),
-            fmt_mv(offset)
+            fmt_mv(offset),
+            resolved.source_path
         );
     }
 

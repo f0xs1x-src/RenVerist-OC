@@ -18,6 +18,7 @@ pub const MAX_CHIP_STEP: i64 = 5_625;
 pub const OFFSET_MIN: i64 = -2_500;
 pub const OFFSET_MAX: i64 = 6_250;
 
+#[derive(Clone, Copy)]
 pub struct TopTwo {
     pub f1: i64,
     pub v1: i64,
@@ -48,6 +49,13 @@ impl TopTwo {
     }
 }
 
+pub struct Resolved {
+    pub base: i64,
+    pub source: &'static str,
+    pub source_path: String,
+    pub top: TopTwo,
+}
+
 pub fn muldiv_ceil(a: i64, b: i64, c: i64) -> i64 {
     let q = a / c;
     let r = a % c;
@@ -66,53 +74,110 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
+fn write_atomic(path: &Path, text: &str) -> bool {
+    let tmp = with_suffix(path, ".tmp");
+    if fs::write(&tmp, text).is_err() {
+        return false;
+    }
+    fs::rename(&tmp, path).is_ok()
+}
+
+/// Snapshot files store one `freq volt` pair per line.
+fn parse_snapshot(text: &str) -> Vec<(i64, i64)> {
+    text.lines()
+        .filter_map(|line| {
+            let mut parts = line.split_whitespace();
+            let f = parts.next()?.parse::<i64>().ok()?;
+            let v = parts.next()?.parse::<i64>().ok()?;
+            Some((f, v))
+        })
+        .collect()
+}
+
+fn table_candidate(rows: &[(i64, i64)]) -> (Option<i64>, TopTwo) {
+    let mut av = 0i64;
+    let mut tt = TopTwo::new();
+    for &(tf, tv) in rows {
+        if tf <= 0 || tv <= 0 {
+            continue;
+        }
+        if tf == REF_FREQ {
+            av = tv;
+        }
+        tt.update(tf, tv);
+    }
+    let base = if av > 0 && av <= REF_SIGNED_VOLT {
+        Some(ANCHOR_1100_VOLT - (REF_SIGNED_VOLT - av))
+    } else {
+        None
+    };
+    (base, tt)
+}
+
+fn signed_candidate(rows: &[(i64, i64, i64)]) -> (Option<i64>, TopTwo) {
+    let mut tt = TopTwo::new();
+    for &(idx, f, v) in rows {
+        if idx <= 0 || f <= 0 || v <= 0 || f > BASE_KHZ {
+            continue;
+        }
+        tt.update(f, v);
+    }
+    if tt.f1 > 0 && tt.f2 > 0 && tt.f1 > tt.f2 && tt.v1 >= tt.v2 {
+        let cand = if tt.f1 == BASE_KHZ {
+            tt.v1
+        } else {
+            let extra = muldiv_ceil(BASE_KHZ - tt.f1, tt.v1 - tt.v2, tt.f1 - tt.f2);
+            tt.v1 + extra
+        };
+        if (50_000..=ANCHOR_1100_VOLT).contains(&cand) {
+            return (Some(cand), tt);
+        }
+    }
+    (None, tt)
+}
+
 /// Takes the stock snapshot once, while the GPU still runs at stock voltage.
 pub fn capture_stock(paths: &Paths) {
     if paths.anchor.exists() {
         return;
     }
-    let live = match fs::read_to_string("/proc/gpufreqv2/gpu_working_opp_table") {
-        Ok(text) => parse_opp(&text),
-        Err(_) => return,
-    };
-    if live.is_empty() {
+    for src in paths.working_sources() {
+        let text = match fs::read_to_string(&src) {
+            Ok(t) => t,
+            Err(_) => continue,
+        };
+        let live = parse_opp(&text);
+        if live.is_empty() {
+            continue;
+        }
+        let (f, v) = live[0];
+        if f != REF_FREQ || v <= 0 || v > REF_SIGNED_VOLT {
+            continue;
+        }
+        if !write_atomic(&paths.anchor, &format!("{} {}\n", f, v)) {
+            continue;
+        }
+        let mut table_text = String::new();
+        for (tf, tv) in &live {
+            table_text.push_str(&format!("{} {}\n", tf, tv));
+        }
+        let _ = write_atomic(&paths.table, &table_text);
         return;
     }
-    let (f, v) = live[0];
-    if f != REF_FREQ || v <= 0 || v > REF_SIGNED_VOLT {
-        return;
-    }
-    let anchor_tmp = with_suffix(&paths.anchor, ".tmp");
-    if fs::write(&anchor_tmp, format!("{} {}\n", f, v)).is_err() {
-        return;
-    }
-    if fs::rename(&anchor_tmp, &paths.anchor).is_err() {
-        return;
-    }
-    let mut table_text = String::new();
-    for (tf, tv) in &live {
-        table_text.push_str(&format!("{} {}\n", tf, tv));
-    }
-    let table_tmp = with_suffix(&paths.table, ".tmp");
-    if fs::write(&table_tmp, table_text).is_err() {
-        return;
-    }
-    let _ = fs::rename(&table_tmp, &paths.table);
 }
 
-/// Resolves the per-chip 1.1 GHz base voltage.
-/// Returns (base, source, top-two OPP rows used for the slope).
-pub fn resolve_base(paths: &Paths) -> (i64, &'static str, TopTwo) {
+/// Resolves the per-chip 1.1 GHz base voltage from the best available source.
+///
+/// Order: runtime signed AVS table -> stock snapshot -> live working table
+/// (proc + module mirror) -> stock anchor.
+pub fn resolve_base(paths: &Paths) -> Resolved {
     let mut base: i64 = 0;
-    let mut base_src: &'static str = "";
+    let mut source: &'static str = "";
+    let mut source_path = String::new();
     let mut top = TopTwo::new();
 
-    let signed_sources = [
-        PathBuf::from("/proc/gpufreqv2/gpu_signed_opp_table"),
-        paths.params_dir.join("gpu_signed_opp_table"),
-    ];
-    for src in &signed_sources {
-        let text = match fs::read_to_string(src) {
+    for src in paths.signed_sources() {
+        let text = match fs::read_to_string(&src) {
             Ok(t) => t,
             Err(_) => continue,
         };
@@ -120,60 +185,40 @@ pub fn resolve_base(paths: &Paths) -> (i64, &'static str, TopTwo) {
         if rows.is_empty() {
             continue;
         }
-        let mut tt = TopTwo::new();
-        for (idx, f, v) in rows {
-            if idx <= 0 || f <= 0 || v <= 0 || f > BASE_KHZ {
-                continue;
-            }
-            tt.update(f, v);
-        }
+        let (cand, tt) = signed_candidate(&rows);
         top = tt;
-        if top.f1 > 0 && top.f2 > 0 && top.f1 > top.f2 && top.v1 >= top.v2 {
-            let cand = if top.f1 == BASE_KHZ {
-                top.v1
-            } else {
-                let extra = muldiv_ceil(BASE_KHZ - top.f1, top.v1 - top.v2, top.f1 - top.f2);
-                top.v1 + extra
-            };
-            if (50_000..=ANCHOR_1100_VOLT).contains(&cand) {
-                base = cand;
-                base_src = "signed";
-                break;
-            }
+        if let Some(c) = cand {
+            base = c;
+            source = "signed";
+            source_path = src.to_string_lossy().into_owned();
+            break;
         }
     }
 
     if base == 0 {
-        let tables = [&paths.table, &paths.table_old];
-        for t in tables {
-            let text = match fs::read_to_string(t) {
+        let mut table_sources: Vec<(PathBuf, &'static str, bool)> = vec![
+            (paths.table.clone(), "snapshot", false),
+            (paths.table_old.clone(), "snapshot", false),
+        ];
+        for src in paths.working_sources() {
+            table_sources.push((src, "working", true));
+        }
+        for (src, label, live_format) in table_sources {
+            let text = match fs::read_to_string(&src) {
                 Ok(t) => t,
                 Err(_) => continue,
             };
-            let mut av = 0i64;
-            let mut tt = TopTwo::new();
-            for line in text.lines() {
-                let mut parts = line.split_whitespace();
-                let tf = match parts.next().and_then(|s| s.parse::<i64>().ok()) {
-                    Some(v) => v,
-                    None => continue,
-                };
-                let tv = match parts.next().and_then(|s| s.parse::<i64>().ok()) {
-                    Some(v) => v,
-                    None => continue,
-                };
-                if tf <= 0 || tv <= 0 {
-                    continue;
-                }
-                if tf == REF_FREQ {
-                    av = tv;
-                }
-                tt.update(tf, tv);
-            }
+            let rows = if live_format {
+                parse_opp(&text)
+            } else {
+                parse_snapshot(&text)
+            };
+            let (cand, tt) = table_candidate(&rows);
             top = tt;
-            if av > 0 && av <= REF_SIGNED_VOLT {
-                base = ANCHOR_1100_VOLT - (REF_SIGNED_VOLT - av);
-                base_src = "snapshot";
+            if let Some(c) = cand {
+                base = c;
+                source = label;
+                source_path = src.to_string_lossy().into_owned();
                 break;
             }
         }
@@ -190,7 +235,8 @@ pub fn resolve_base(paths: &Paths) -> (i64, &'static str, TopTwo) {
                 if let (Some(af), Some(av)) = (af, av) {
                     if af == REF_FREQ && av > 0 && av <= REF_SIGNED_VOLT {
                         base = ANCHOR_1100_VOLT - (REF_SIGNED_VOLT - av);
-                        base_src = "anchor";
+                        source = "anchor";
+                        source_path = a.to_string_lossy().into_owned();
                         break;
                     }
                 }
@@ -198,7 +244,12 @@ pub fn resolve_base(paths: &Paths) -> (i64, &'static str, TopTwo) {
         }
     }
 
-    (base, base_src, top)
+    Resolved {
+        base,
+        source,
+        source_path,
+        top,
+    }
 }
 
 /// Voltage increase per 100 MHz, based on the measured table slope.
