@@ -16,7 +16,7 @@ rm -f "$MODDIR/overclock_mt6789.ko" "$MODDIR/overclock_mt6789.ko".* 2>/dev/null
 rm -rf "$MODDIR/config" "$MODDIR/bin" "$MODDIR/webroot" "$MODDIR/lib" \
        "$MODDIR/scripts" "$MODDIR/state" "$MODDIR/system" 2>/dev/null
 
-for _f in build_id service.sh customize.sh apply_oc.sh restore_oc.sh gpu_auto_volt \
+for _f in build_id service.sh customize.sh apply_oc.sh restore_oc.sh \
           verify.sh selftest.sh common.sh applied_state boot_attempts flashed_kernel \
           installed_build reboot_required load.log selftest.log gpu_stock_anchor \
           gpu_stock_table overclock_mt6789.ko.patched overclock_mt6789.ko.tmp; do

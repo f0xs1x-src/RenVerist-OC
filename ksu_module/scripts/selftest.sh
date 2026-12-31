@@ -87,7 +87,7 @@ check_files() {
     sec "Files and config"
     for f in config/config.prop config/device_profile.prop config/extra_crcs.map \
              scripts/oc_lib.sh scripts/apply_oc.sh scripts/restore_oc.sh \
-             scripts/gpu_auto_volt scripts/verify.sh scripts/selftest.sh \
+             system/bin/mtkvolt scripts/verify.sh scripts/selftest.sh \
              service.sh customize.sh uninstall.sh webroot/index.html system/bin/kopatch; do
         [ -e "$MODDIR/$f" ] && pass "present: $f" || fail "missing: $f"
     done
@@ -164,9 +164,9 @@ check_autovolt() {
     fi
     prev=0; mono=1; shape=1
     for k in 1000000 1100000 1150000 1200000 1300000 1400000 1500000 1600000 1650000 1700000; do
-        v="$("$MODDIR/scripts/gpu_auto_volt" "$k" explain 2>&1 | tr '\n' ' ')"
+        v="$("$MODDIR/system/bin/mtkvolt" "$k" explain 2>&1 | tr '\n' ' ')"
         say "   $k -> $v"
-        v="$("$MODDIR/scripts/gpu_auto_volt" "$k" 2>/dev/null)"
+        v="$("$MODDIR/system/bin/mtkvolt" "$k" 2>/dev/null)"
         case "$v" in
             ''|*[!0-9]*) shape=0 ;;
             *)
@@ -179,11 +179,11 @@ check_autovolt() {
     done
     [ "$shape" = 1 ] && pass "derived voltages in range and on the 625 raw step" || fail "derived GPU voltage out of range or off-step"
     [ "$mono" = 1 ] && pass "derived GPU voltage is monotonic" || fail "derived GPU voltage not monotonic"
-    r="$("$MODDIR/scripts/gpu_auto_volt" 1700000 2>&1 | tr '\n' ' ')"
+    r="$("$MODDIR/system/bin/mtkvolt" 1700000 2>&1 | tr '\n' ' ')"
     case "$r" in ''|ERR:*|*[!0-9]*) fail "1.7 GHz should return a raw voltage: $r" ;; *) pass "1.7 GHz accepted ($r raw)" ;; esac
-    r="$("$MODDIR/scripts/gpu_auto_volt" 1800000 explain 2>&1 | tr '\n' ' ')"
+    r="$("$MODDIR/system/bin/mtkvolt" 1800000 explain 2>&1 | tr '\n' ' ')"
     case "$r" in ERR:*) pass "1.8 GHz refused: $r" ;; *) fail "1.8 GHz should be refused: $r" ;; esac
-    r="$("$MODDIR/scripts/gpu_auto_volt" 999999 explain 2>&1 | tr '\n' ' ')"
+    r="$("$MODDIR/system/bin/mtkvolt" 999999 explain 2>&1 | tr '\n' ' ')"
     case "$r" in ERR:*) pass "below 1.0 GHz refused: $r" ;; *) fail "below 1.0 GHz should be refused: $r" ;; esac
     flush
 }

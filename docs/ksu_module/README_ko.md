@@ -12,7 +12,7 @@
 | `service.sh` | 부팅 시 로드 |
 | `uninstall.sh` | 순정 복원 후 정리 |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | 클럭 적용과 복원 |
-| `scripts/gpu_auto_volt` | GPU 전압 계산 |
+| `system/bin/mtkvolt` | GPU 전압 계산 |
 | `scripts/oc_lib.sh` | 공용 변수와 함수 |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | 진단 |
 | `config/` | 설정, 허용 기기, 추가 CRC |

@@ -12,7 +12,7 @@ Die `.ko` wird ungepatcht ausgeliefert und auf dem Handy gepatcht. Zur Nutzung s
 | `service.sh` | Laden beim Booten |
 | `uninstall.sh` | Stock wiederherstellen und aufräumen |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | Takte anwenden oder zurücksetzen |
-| `scripts/gpu_auto_volt` | GPU-Spannung berechnen |
+| `system/bin/mtkvolt` | GPU-Spannung berechnen |
 | `scripts/oc_lib.sh` | Gemeinsame Variablen und Funktionen |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Diagnose |
 | `config/` | Einstellungen, erlaubte Geräte, zusätzliche CRCs |

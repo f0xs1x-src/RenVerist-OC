@@ -143,7 +143,7 @@ if [ "$apply_gpu" = "1" ]; then
 
         volt=""
         if [ "${GPU_VOLT_AUTO:-1}" = "1" ]; then
-            volt="$("$MODDIR/scripts/gpu_auto_volt" "$gpu_khz" 2>/dev/null)"
+            volt="$("$MODDIR/system/bin/mtkvolt" "$gpu_khz" 2>/dev/null)"
             case "$volt" in
                 ''|*[!0-9]*)
                     log "GPU auto voltage unavailable for $gpu_khz ($volt); using fallback"
@@ -187,7 +187,7 @@ if [ "$apply_gpu" = "1" ]; then
                 if [ "$cur" -gt 0 ] && [ "$gpu_khz" -gt "$cur" ]; then
                     next=$(( (cur / gpu_step + 1) * gpu_step ))
                     while [ "$next" -lt "$gpu_khz" ]; do
-                        iv="$("$MODDIR/scripts/gpu_auto_volt" "$next" 2>/dev/null)"
+                        iv="$("$MODDIR/system/bin/mtkvolt" "$next" 2>/dev/null)"
                         case "$iv" in ''|*[!0-9]*) iv="$volt" ;; esac
                         echo "$next" > "$OC_PARAMS/gpu_target_khz"
                         echo "$iv"   > "$OC_PARAMS/gpu_target_volt"

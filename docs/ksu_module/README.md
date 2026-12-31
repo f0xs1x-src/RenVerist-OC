@@ -13,14 +13,14 @@ What's inside the KernelSU module. The bundled `overclock_mt6789.ko` ships unpat
 | `uninstall.sh` | Restores stock and cleans up the module files |
 | `scripts/apply_oc.sh` | Applies the GPU/CPU profile |
 | `scripts/restore_oc.sh` | Puts stock clocks back |
-| `scripts/gpu_auto_volt` | Works out the GPU voltage (built from Rust `scripts/src/main.rs`) |
+| `system/bin/mtkvolt` | Works out the GPU voltage (built from Rust in `system/bin/src/mtkvolt` with Cargo) |
 | `scripts/oc_lib.sh` | Shared variables and helpers |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Diagnostics |
 | `config/config.prop` | Clocks, voltage and boot settings |
 | `config/device_profile.prop` | Allowed models and One UI version |
 | `config/extra_crcs.map` | CRCs that vendor modules don't have |
 | `system/bin/kopatch` | Patches CRCs and `vermagic` |
-| `bin/src/` | `kopatch` C source, not shipped |
+| `system/bin/src/` | Source for `kopatch` and `mtkvolt`, not shipped |
 | `webroot/` | Built WebUI |
 | `state/` | Runtime state and logs |
 

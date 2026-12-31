@@ -12,7 +12,7 @@
 | `service.sh` | 開機載入 |
 | `uninstall.sh` | 恢復原廠並清理 |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | 套用或還原時脈 |
-| `scripts/gpu_auto_volt` | 計算 GPU 電壓 |
+| `system/bin/mtkvolt` | 計算 GPU 電壓 |
 | `scripts/oc_lib.sh` | 共用變數與函式 |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | 診斷 |
 | `config/` | 設定、允許裝置、額外 CRC |

@@ -12,7 +12,7 @@
 | `service.sh` | Nạp khi khởi động |
 | `uninstall.sh` | Về stock và dọn dẹp |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | Áp dụng hoặc hoàn tác xung |
-| `scripts/gpu_auto_volt` | Tính điện áp GPU |
+| `system/bin/mtkvolt` | Tính điện áp GPU |
 | `scripts/oc_lib.sh` | Biến và hàm dùng chung |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Chẩn đoán |
 | `config/` | Cài đặt, máy được phép, CRC bổ sung |

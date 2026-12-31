@@ -12,11 +12,11 @@
 | `service.sh` | Load saat boot |
 | `uninstall.sh` | Balikin stock dan bersih-bersih |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | Apply atau balikin clock |
-| `scripts/gpu_auto_volt` | Hitung voltase GPU (hasil kompilasi Rust `scripts/src/main.rs`) |
+| `system/bin/mtkvolt` | Hitung voltase GPU (hasil kompilasi Rust di `system/bin/src/mtkvolt` dengan Cargo) |
 | `scripts/oc_lib.sh` | Variabel dan helper bersama |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Diagnostik |
 | `config/` | Setting, perangkat yang diizinkan, CRC tambahan |
-| `system/bin/kopatch` | Patch CRC dan `vermagic` (source C di `bin/src/`) |
+| `system/bin/kopatch` | Patch CRC dan `vermagic` (source di `system/bin/src/`) |
 | `webroot/`, `state/` | WebUI, status dan log |
 
 ## Instalasi dan boot

@@ -12,7 +12,7 @@
 | `service.sh` | 开机加载 |
 | `uninstall.sh` | 恢复原厂并清理 |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | 应用或还原频率 |
-| `scripts/gpu_auto_volt` | 计算 GPU 电压 |
+| `system/bin/mtkvolt` | 计算 GPU 电压 |
 | `scripts/oc_lib.sh` | 共享变量和函数 |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | 诊断 |
 | `config/` | 设置、允许的设备、额外 CRC |

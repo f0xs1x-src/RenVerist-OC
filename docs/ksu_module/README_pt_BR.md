@@ -12,7 +12,7 @@ O `.ko` vem sem patch e é ajustado no celular. O uso está no [README](../READM
 | `service.sh` | Carrega no boot |
 | `uninstall.sh` | Restaura o stock e limpa |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | Aplica ou reverte clocks |
-| `scripts/gpu_auto_volt` | Calcula a tensão da GPU |
+| `system/bin/mtkvolt` | Calcula a tensão da GPU |
 | `scripts/oc_lib.sh` | Variáveis e funções comuns |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Diagnóstico |
 | `config/` | Ajustes, aparelhos permitidos, CRCs extras |

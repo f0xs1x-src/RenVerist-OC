@@ -12,7 +12,7 @@
 | `service.sh` | Загрузка при старте |
 | `uninstall.sh` | Возврат к стоку и очистка |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | Применение и откат частот |
-| `scripts/gpu_auto_volt` | Расчёт напряжения GPU |
+| `system/bin/mtkvolt` | Расчёт напряжения GPU |
 | `scripts/oc_lib.sh` | Общие переменные и функции |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Диагностика |
 | `config/` | Настройки, разрешённые устройства, доп. CRC |

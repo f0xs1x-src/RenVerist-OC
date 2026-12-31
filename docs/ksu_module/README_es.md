@@ -12,7 +12,7 @@ El `.ko` viene sin parchear y se parchea en tu móvil. El uso está en el [READM
 | `service.sh` | Carga al arrancar |
 | `uninstall.sh` | Restaura stock y limpia |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | Aplica o revierte |
-| `scripts/gpu_auto_volt` | Calcula el voltaje GPU |
+| `system/bin/mtkvolt` | Calcula el voltaje GPU |
 | `scripts/oc_lib.sh` | Variables y funciones comunes |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Diagnóstico |
 | `config/` | Ajustes, equipos permitidos, CRC extra |

@@ -12,7 +12,7 @@ Le `.ko` fourni n’est pas patché, il l’est sur le téléphone. Pour l’uti
 | `service.sh` | Chargement au démarrage |
 | `uninstall.sh` | Retour au stock et nettoyage |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | Applique ou annule les fréquences |
-| `scripts/gpu_auto_volt` | Calcule la tension GPU |
+| `system/bin/mtkvolt` | Calcule la tension GPU |
 | `scripts/oc_lib.sh` | Variables et fonctions communes |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Diagnostic |
 | `config/` | Réglages, appareils autorisés, CRC en plus |

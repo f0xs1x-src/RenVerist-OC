@@ -12,7 +12,7 @@
 | `service.sh` | 起動時ロード |
 | `uninstall.sh` | 純正に戻して削除 |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | クロックの適用と復元 |
-| `scripts/gpu_auto_volt` | GPU 電圧の計算 |
+| `system/bin/mtkvolt` | GPU 電圧の計算 |
 | `scripts/oc_lib.sh` | 共通の変数と関数 |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | 診断 |
 | `config/` | 設定、許可端末、追加 CRC |

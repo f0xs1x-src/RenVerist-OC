@@ -50,7 +50,6 @@ OC_LOG="$OC_STATE_DIR/load.log"
 OC_CONFIG="${MODDIR:-.}/config/config.prop"
 oc_state_init() { mkdir -p "$OC_STATE_DIR" 2>/dev/null; }
 OC_KOPATCH="${MODDIR:-.}/system/bin/kopatch"
-[ -f "$OC_KOPATCH" ] || [ ! -f "${MODDIR:-.}/bin/kopatch" ] || OC_KOPATCH="${MODDIR:-.}/bin/kopatch"
 OC_LOCKDIR="${OC_STATE_DIR}/apply.lock"
 # One apply/restore at a time.
 oc_lock_acquire() {

@@ -12,7 +12,7 @@
 | `service.sh` | Açılışta yükler |
 | `uninstall.sh` | Stoka döner ve temizler |
 | `scripts/apply_oc.sh`, `restore_oc.sh` | Frekans uygular veya geri alır |
-| `scripts/gpu_auto_volt` | GPU voltajını hesaplar |
+| `system/bin/mtkvolt` | GPU voltajını hesaplar |
 | `scripts/oc_lib.sh` | Ortak değişken ve fonksiyonlar |
 | `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Tanılama |
 | `config/` | Ayarlar, izinli cihazlar, ek CRC |

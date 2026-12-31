@@ -10,7 +10,7 @@ CONFIG_REV=5
 
 AUTO_GPU=0
 # ---- GPU ----
-# Voltage is derived per chip (see gpu_auto_volt).
+# Voltage is derived per chip (see system/bin/mtkvolt).
 GPU_TARGET_KHZ=1100000
 GPU_VOLT_AUTO=1
 
