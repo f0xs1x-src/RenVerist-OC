@@ -1,5 +1,3 @@
-//! Filesystem locations used by the GPU auto-voltage helper.
-
 use std::env;
 use std::path::{Path, PathBuf};
 
@@ -26,8 +24,6 @@ fn moddir_from_exe(exe: &Path) -> Option<PathBuf> {
 }
 
 impl Paths {
-    /// Runtime vendor signed AVS tables first, then the module's read-only
-    /// mirror and finally the older MediaTek proc location.
     pub fn signed_sources(&self) -> Vec<PathBuf> {
         vec![
             PathBuf::from("/proc/gpufreqv2/gpu_signed_opp_table"),
@@ -36,7 +32,6 @@ impl Paths {
         ]
     }
 
-    /// Live working OPP tables (stock snapshot fallback and capture).
     pub fn working_sources(&self) -> Vec<PathBuf> {
         vec![
             PathBuf::from("/proc/gpufreqv2/gpu_working_opp_table"),
@@ -46,8 +41,6 @@ impl Paths {
     }
 
     pub fn new() -> Self {
-        // /proc/self/exe is the reliable source on Android. Fall back to argv[0]
-        // when /proc is unavailable (for example inside a minimal chroot).
         let moddir = env::current_exe()
             .ok()
             .and_then(|p| moddir_from_exe(&p))

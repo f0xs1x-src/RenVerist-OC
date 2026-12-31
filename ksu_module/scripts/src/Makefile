@@ -1,6 +1,3 @@
-# Build the GPU auto-voltage helper.
-# Cross builds (CI): make RUSTC=rustc RUSTFLAGS="--target aarch64-linux-android -C linker=..."
-# The compiled binary is placed in the parent scripts/ directory.
 RUSTC ?= rustc
 RUSTFLAGS ?=
 OUT ?= ../gpu_auto_volt

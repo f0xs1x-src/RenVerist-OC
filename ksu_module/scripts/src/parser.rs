@@ -1,9 +1,3 @@
-//! Parsers for the gpu_working_opp_table and gpu_signed_opp_table formats.
-//!
-//! These mirror the two sed expressions used by the former shell helper so
-//! both the `freq: N, volt: N` and `[N] F KHz V mV*100` shapes are accepted.
-
-/// Returns the last `<label> <spaces><digits>` occurrence at or after `from`.
 fn last_labelled_number(line: &str, label: &str, from: usize) -> Option<(usize, i64)> {
     let mut found: Option<(usize, i64)> = None;
     let bytes = line.as_bytes();
@@ -31,7 +25,6 @@ fn last_labelled_number(line: &str, label: &str, from: usize) -> Option<(usize, 
     found
 }
 
-/// Mirrors sed: `.*freq: *\([0-9][0-9]*\).*volt: *\([0-9][0-9]*\).*`
 fn parse_freq_volt(line: &str) -> Option<(i64, i64)> {
     let mut freq_candidates: Vec<(usize, i64)> = Vec::new();
     let bytes = line.as_bytes();
@@ -56,8 +49,6 @@ fn parse_freq_volt(line: &str) -> Option<(i64, i64)> {
             break;
         }
     }
-    // sed's greedy .* prefix prefers the right-most "freq:" that still leaves a
-    // valid "volt:" later in the line.
     for (freq_end, freq) in freq_candidates.into_iter().rev() {
         if freq_end > line.len() {
             continue;
@@ -69,7 +60,6 @@ fn parse_freq_volt(line: &str) -> Option<(i64, i64)> {
     None
 }
 
-/// Helper: parse `[id] ... <digits> KHz ... <digits> mV*100`.
 fn parse_bracket_khz_mv(line: &str) -> Option<(i64, i64)> {
     let rest = line.strip_prefix('[')?;
     let close = rest.find(']')?;
@@ -108,7 +98,6 @@ fn parse_bracket_khz_mv(line: &str) -> Option<(i64, i64)> {
     Some((freq, volt))
 }
 
-/// Mirrors the shell parse_opp(): returns (freq, volt) for matching lines.
 fn parse_opp_line(line: &str) -> Option<(i64, i64)> {
     if let Some(pair) = parse_freq_volt(line) {
         return Some(pair);
@@ -116,10 +105,8 @@ fn parse_opp_line(line: &str) -> Option<(i64, i64)> {
     parse_bracket_khz_mv(line)
 }
 
-/// Mirrors the shell parse_signed(): returns (index, freq, volt).
 fn parse_signed_line(line: &str) -> Option<(i64, i64, i64)> {
     if let Some(rest) = line.strip_prefix('[') {
-        // Pattern 1: ^\[ *([0-9]+)[* ]*\].*freq: *d.*volt: *d.*
         let bytes = rest.as_bytes();
         let mut i = 0;
         while i < bytes.len() && bytes[i] == b' ' {
@@ -142,7 +129,6 @@ fn parse_signed_line(line: &str) -> Option<(i64, i64, i64)> {
                 }
             }
         }
-        // Pattern 2: ^\[ *([0-9]+)\][^0-9]*d KHz[^0-9]*d mV\*100.*
         let bytes = rest.as_bytes();
         let mut i = 0;
         while i < bytes.len() && bytes[i] == b' ' {

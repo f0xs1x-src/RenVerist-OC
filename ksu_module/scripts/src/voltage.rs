@@ -1,5 +1,3 @@
-//! Chip voltage discovery and GPU target voltage arithmetic.
-
 use crate::parser::{parse_opp, parse_signed};
 use crate::paths::Paths;
 use std::fs;
@@ -82,7 +80,6 @@ fn write_atomic(path: &Path, text: &str) -> bool {
     fs::rename(&tmp, path).is_ok()
 }
 
-/// Snapshot files store one `freq volt` pair per line.
 fn parse_snapshot(text: &str) -> Vec<(i64, i64)> {
     text.lines()
         .filter_map(|line| {
@@ -136,7 +133,6 @@ fn signed_candidate(rows: &[(i64, i64, i64)]) -> (Option<i64>, TopTwo) {
     (None, tt)
 }
 
-/// Takes the stock snapshot once, while the GPU still runs at stock voltage.
 pub fn capture_stock(paths: &Paths) {
     if paths.anchor.exists() {
         return;
@@ -166,10 +162,6 @@ pub fn capture_stock(paths: &Paths) {
     }
 }
 
-/// Resolves the per-chip 1.1 GHz base voltage from the best available source.
-///
-/// Order: runtime signed AVS table -> stock snapshot -> live working table
-/// (proc + module mirror) -> stock anchor.
 pub fn resolve_base(paths: &Paths) -> Resolved {
     let mut base: i64 = 0;
     let mut source: &'static str = "";
@@ -252,7 +244,6 @@ pub fn resolve_base(paths: &Paths) -> Resolved {
     }
 }
 
-/// Voltage increase per 100 MHz, based on the measured table slope.
 pub fn chip_step(top: &TopTwo) -> i64 {
     let mut step = STEP_VOLT;
     if top.f1 > top.f2 && top.v1 > top.v2 && top.f2 > 0 {
@@ -267,7 +258,6 @@ pub fn chip_step(top: &TopTwo) -> i64 {
     step
 }
 
-/// Reads GPU_VOLT_OFFSET_RAW from config.prop, clamped to the safe band.
 pub fn read_offset(config: &Path) -> i64 {
     let text = match fs::read_to_string(config) {
         Ok(t) => t,

@@ -1,8 +1,3 @@
-//! GPU auto-voltage helper (Rust rewrite of the former gpu_auto_volt.sh).
-//!
-//! Usage: gpu_auto_volt <target_khz> [explain]
-//! Derives the GPU voltage from the chip AVS table. Raw unit = 10 uV.
-
 mod parser;
 mod paths;
 mod voltage;
