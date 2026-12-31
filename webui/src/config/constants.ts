@@ -1,6 +1,6 @@
 import type { AccentId, OcClockStatus, PickerKind, PresetOption, StatusDisplay, ThemeMode } from "../types";
 
-export const MODULE_ID = "oc_mt6789_g99";
+export const MODULE_ID = "renverist-oc";
 export const MODULES_ROOT = "/data/adb/modules";
 export const PARAMS_PATH = "/sys/module/overclock_mt6789/parameters";
 export const TAB_ORDER = ["tab-status", "tab-oc", "tab-settings"] as const;
@@ -56,7 +56,6 @@ export const PRESETS: Record<PickerKind, PresetOption[]> = {
     { val: 1700000, label: "1.7 GHz", tags: ["unstable", "experimental"], advanced: true },
   ],
   little: [
-    { val: 2000000, label: "2.0 GHz", tag: "stock" },
     { val: 2100000, label: "2.1 GHz" },
     { val: 2200000, label: "2.2 GHz" },
     { val: 2300000, label: "2.3 GHz" },
@@ -64,13 +63,12 @@ export const PRESETS: Record<PickerKind, PresetOption[]> = {
     { val: 2500000, label: "2.5 GHz", tag: "burst" },
     { val: 2600000, label: "2.6 GHz", tag: "burst" },
     { val: 2700000, label: "2.7 GHz", tags: ["burst", "expert"], advanced: true },
-    { val: 2800000, label: "2.8 GHz", tags: ["burst", "expert"], advanced: true },
+    { val: 2800000, label: "2.8 GHz", tags: ["burst", "expert", "max"], advanced: true },
   ],
   big: [
-    { val: 2200000, label: "2.2 GHz", tag: "stock" },
     { val: 2300000, label: "2.3 GHz" },
     { val: 2400000, label: "2.4 GHz" },
     { val: 2500000, label: "2.5 GHz" },
-    { val: 2550000, label: "2.55 GHz", tags: ["burst", "max"], advanced: true },
+    { val: 2550000, label: "2.55 GHz", tags: ["burst", "expert", "max"], advanced: true },
   ],
 };

@@ -1,12 +1,5 @@
 #!/system/bin/sh
-# Shared helpers, sourced (never executed) by customize.sh, service.sh,
-# uninstall.sh, scripts/apply_oc.sh and scripts/restore_oc.sh.
-# The caller sets MODDIR to the module root before sourcing this file.
-#
-# The device gate (oc_load_profile / oc_check_target) lives here once. Its
-# VALUES live only in config/device_profile.prop: no script keeps its own copy.
-# The caller defines oc_say() to print a message (ui_print or log).
-
+# Shared helpers. Set MODDIR before sourcing.
 OC_MOD_NAME=overclock_mt6789
 OC_SYS=/sys/module/$OC_MOD_NAME
 OC_PARAMS=$OC_SYS/parameters
@@ -25,6 +18,7 @@ oc_disk_build() {
     echo "${_b:-unknown}"
 }
 
+# Ties applied_state to the currently loaded module.
 oc_instance_key() {
     _boot="$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
     _line="$(grep "^$OC_MOD_NAME " /proc/modules 2>/dev/null | head -n 1)"
@@ -51,10 +45,14 @@ oc_try_unload() {
 }
 
 OC_STATE_DIR="${MODDIR:-.}/state"
+OC_STATE="$OC_STATE_DIR/applied_state"
+OC_LOG="$OC_STATE_DIR/load.log"
+OC_CONFIG="${MODDIR:-.}/config/config.prop"
 oc_state_init() { mkdir -p "$OC_STATE_DIR" 2>/dev/null; }
 OC_KOPATCH="${MODDIR:-.}/system/bin/kopatch"
 [ -f "$OC_KOPATCH" ] || [ ! -f "${MODDIR:-.}/bin/kopatch" ] || OC_KOPATCH="${MODDIR:-.}/bin/kopatch"
 OC_LOCKDIR="${OC_STATE_DIR}/apply.lock"
+# One apply/restore at a time.
 oc_lock_acquire() {
     _n=0
     while ! mkdir "$OC_LOCKDIR" 2>/dev/null; do

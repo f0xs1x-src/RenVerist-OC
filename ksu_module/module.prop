@@ -1,6 +1,6 @@
-id=oc_mt6789_g99
+id=renverist-oc
 name=RenVerist
 version=v1.0.0
 versionCode=100
-author=mylove90, f0xs1x
-description=RenVerist: GPU and CPU overclock for Samsung MT6789 (Helio G99) phones on One UI 9: Galaxy A07/A15/A16/A17/A24 4G. GPU up to 1.7 GHz, little up to 2.8 GHz, big up to 2.55 GHz. Applies live from the WebUI and derives voltage per chip.
+author=f0xs1x
+description=GPU and CPU overclock for Samsung MT6789 (Helio G99, Linux kernel 6.12) on One UI 9. Controlled from the WebUI.

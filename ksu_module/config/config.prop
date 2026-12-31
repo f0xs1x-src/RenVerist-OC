@@ -1,178 +1,75 @@
-# RenVerist auto-apply configuration (Samsung MT6789 / Helio G99).
-#
-# Plain KEY=VALUE file (no spaces around '=', no quotes needed, integers only).
-# It is read by apply_oc.sh / service.sh as root and by the WebUI.
-# Edit it at:
-#   /data/adb/modules/oc_mt6789_g99/config/config.prop
-# then reboot.
-#
-# Master switch for applying the profile at boot.
-#   0 = load the module and leave clocks stock (WebUI Apply still works)
-#   1 = apply the profile below on every boot, honouring AUTO_GPU / AUTO_CPU
+# KEY=INTEGER only, no spaces. Reboot after editing.
+# AUTO_APPLY: 1 = apply this profile on boot.
 AUTO_APPLY=0
 
-# Set by the WebUI "Advanced presets" switch. While 0, a boot apply never uses
-# GPU > 1600000, little > 2600000 or big > 2500000 kHz.
+# Set by the WebUI. 0 = boot apply stays on standard clocks.
 ADVANCED_PRESETS=0
 
-# Config revision. Revision 5: GPU voltage and CPU one-shot voltage are fixed
-# policy (no switches), the GPU fallback voltage is the worst-case value, and
-# the CPU voltage reassert helper is off by default.
+# Config revision, used for migration.
 CONFIG_REV=5
 
-# ---------------- GPU ----------------
-# Voltage is derived, not a fixed per-clock constant:
-#   V = this chip's AVS-trimmed 1.1 GHz voltage
-#       + 5000 raw (50 mV) per 100 MHz above 1.1 GHz
-# gpu_auto_volt.sh reads the live per-chip AVS-trimmed signed table, ignores
-# row 0 (a live OC overwrites it), and extrapolates the 1.1 GHz base from the
-# top remaining rows. Without that table it falls back to the captured stock
-# snapshot against the vendor worst-case anchors. The result follows silicon.
-#
-# Validated on the test A07 (Chrome WebGL, AP < 46 C). The GPU regulator
-# follows the LUT above 1.0 V, so the final ceiling is 1.7 GHz @ 110625 raw:
-#   1.1 GHz -> 80625 raw (806.25 mV)   1.4 GHz -> 95625 raw (956.25 mV)
-#   1.2 GHz -> 85625 raw (856.25 mV)   1.5 GHz -> 100625 raw (1006.25 mV)
-#   1.3 GHz -> 90625 raw (906.25 mV)   1.6 GHz -> 105625 raw (1056.25 mV)
-#   1.65 GHz -> 108125 raw             1.675 GHz -> 109375 raw
-#   1.7 GHz -> 110625 raw (1106.25 mV)
-# 1.6 GHz held 1600 MHz for 180 s in Chrome WebGL Aquarium (20,000 fish,
-# 22 fps, battery 39.6-40.3 C). 1.7 GHz held 1700 MHz for 60 s in Aquarium
-# (20,000 fish, 21 fps, battery max 37.5 C, zero Mali faults); 1.6/1.65/1.675
-# GHz each held 30 s. Earlier 1.7 GHz failures were caused by the old 1.0 V
-# clamp, not the clock itself. Do not pair GPU 1.5/1.6 GHz or higher with CPU
-# 2.4/2.5 GHz or higher on continuous load before that combination is proven
-# safe: 2.4/2.5 + GPU 1.6 GHz hard-reset this unit about 7 s after GPU apply.
-# Default 1100000 kHz is the lowest preset, just above the 1003000 kHz stock.
 AUTO_GPU=0
+# ---- GPU ----
+# Voltage is derived per chip (see gpu_auto_volt).
 GPU_TARGET_KHZ=1100000
 GPU_VOLT_AUTO=1
 
-# Fallback only. Used when the stock anchor is unavailable (e.g. a model whose
-# top OPP is not the A07's). 90000 is the vendor worst-case voltage at 1.1 GHz;
-# apply_oc.sh also raises it per 100 MHz above that.
+# Fallback voltage, used only if derivation fails (raw, 10 uV).
 GPU_TARGET_VOLT=90000
 
-# 0 = follow the derived voltage. A non-zero value pins vsram explicitly.
+# 0 = same as derived voltage.
 GPU_TARGET_VSRAM=0
 
-# Final validated GPU ceiling (1.7 GHz @ 110625 raw, 60 s Aquarium stable).
+# Hard ceiling.
 GPU_MAX_KHZ=1700000
 
-# Manual per-chip trim added on top of the derived voltage (raw units, rounded
-# to 625 steps, clamped to -2500..+6250). Raise it (e.g. 625, 1250) if a clock
-# that should be stable throws Mali faults on YOUR chip; lower it only if you
-# have stress-tested the result. 0 = use the derived value as is.
+# Manual trim, -2500 to +6250.
 GPU_VOLT_OFFSET_RAW=0
 
-# 1 = after every GPU apply, check the kernel log for new Mali fault/reset
-# lines and fall back to stock if any appear. 0 = never roll back.
+# 1 = back to stock if Mali faults appear after apply.
 GPU_FAULT_GUARD=1
-# How long (ms) the fault check watches the kernel log after an apply. It only
-# sees faults that show up right away; it does not replace a stress test.
 GPU_FAULT_GUARD_MS=3000
 
-# gpu_auto_volt.sh calculates for the exact target kHz, enforces 80000..115000 raw,
-# and rounds voltage upward to the 625-raw PMIC step.
-
-# Clock transitions are applied in these steps, never as one large jump.
 GPU_STEP_KHZ=100000
 GPU_STEP_DELAY_MS=1000
 
-# ---------------- CPU ----------------
-# Stock is 2000000 kHz little / 2200000 kHz big. The defaults below sit just
-# above stock; higher clocks can be picked from the WebUI.
-# Validated on the test unit:
-#   little 2400000 / big 2500000 at derived 93750 / stock 77500
-#   CPU 2100/2300 + GPU 1.6 GHz: 180 s WebGL Aquarium (20,000 fish) and 180 s
-#   8-thread `yes` + Aquarium both stable, battery stayed at 39.6-40.4 C.
-#   CPU 2400/2500 alone passed a 150 s 8-thread soak, but 2400/2500 + GPU
-#   1.6 GHz hard-reset in about 7 s; use 2.1/2.3 for a high-clock GPU pairing.
-#   Little 2.5-2.8 GHz was then validated step by step (big stock 2.2 GHz,
-#   GPU stock, 8x `yes` for 15 s per clock). The LUT row 0 requested 96875
-#   (2.5), 99375 (2.6), 101250 (2.65), 102500 (2.7), 103750 (2.75) and
-#   105000 (2.8), and frequency held on every step. vproc11 read back capped
-#   at 1000000 uV (1.0 V) for 2.65-2.8 GHz even though the LUT asked for more;
-#   treat that 1.0 V rail readback as an observation/cap, not proof of margin.
-#   Little 2.85 GHz (LUT 106875) rebooted/hard-reset the unit, so 2.8 GHz is
-#   the final hard ceiling and must not be exceeded.
-#   Big 2.5 GHz is safe; 2.55 GHz is the experimental stable limit (held 30 s,
-#   AP max 43.8 C); 2.60 GHz freeze/hard-reset the unit. vproc12 is EEM/MCUPM
-#   managed and the LUT voltage field does not drive it, so big is capped at
-#   2.55 GHz.
 AUTO_CPU=0
+# ---- CPU ----
+# Combined high GPU + CPU clocks under load can hard-reset the phone.
 CPU_LITTLE_TARGET_KHZ=2100000
 CPU_BIG_TARGET_KHZ=2300000
 CPU_LITTLE_MAX_KHZ=2800000
 CPU_BIG_MAX_KHZ=2550000
-# Ceilings that apply while CPU_VOLT_AUTO=0 (frequency-only writes).
-# 2100000 / 2300000 is the profile that holds a frequency lock on the reference
-# build; going higher without a voltage step is untested on every model.
-# Set CPU_VOLT_AUTO=1 to enable one-shot voltage writes and unlock the ceilings above.
 CPU_NOVOLT_LITTLE_MAX_KHZ=2100000
 CPU_NOVOLT_BIG_MAX_KHZ=2300000
 CPU_STEP_KHZ=50000
 CPU_STEP_DELAY_MS=400
 
-# The CPU LUT is calibrated per chip, so the module can derive a voltage from
-# its own rows 1 and 3. cpu_volt_follow must be 1 for that calculation.
 CPU_VOLT_FOLLOW=1
 
-# One-shot auto voltage (fixed, always on): every 100 MHz step is applied with the
-# voltage writer on, so the module stores that step's frequency and its derived
-# voltage in the same LUT row 0 update. A large jump therefore never runs on
-# the stock rail. The big cluster is pinned to its stock LUT voltage because
-# writing it does not move vproc12. A single little-cluster write raised
-# vproc11 825000 -> 912500 under load in testing and survived a 60 s all-core
-# soak. Continuous reassertion is what corrupted the LUT, so the writer is
-# disabled again after each step.
-# The module clears the voltage-write switch itself after every apply, so a
-# persistent LUT writer cannot exist any more. apply_oc.sh forces this to 1.
 CPU_VOLT_AUTO=1
-# 0 = keep the big cluster's own captured stock LUT voltage (recommended, works
-# on every model). A non-zero value is a fixed raw voltage; 77500 is the A07's.
+# 0 = keep the captured stock voltage for big cores.
 CPU_BIG_STOCK_VOLT_RAW=0
 
-# 0 = cpufreq/QoS owns policy->max: a frequency lock from a kernel manager,
-#     thermal throttling and userspace caps behave as on a stock kernel.
-# 1 = legacy: the module forces policy->max back to the OC clock every pass
-#     (overrides every limit, including your own lock).
+# 0 = respect kernel manager / thermal limits.
 CPU_GUARD_FORCE_MAX=0
 
-# 1 = (default) lift max-frequency QoS requests (hidden or policy-owned) that
-#     are not real table rows and sit strictly between the row under the top
-#     and the OC clock. After the top row is raised, a request still sitting on
-#     the old stock top (thermal cooling state 0, kernel-manager stock max)
-#     resolves policy->max to the row below, pinning the cluster at 1.9/2.1 GHz.
-#     The guardian scans the whole max-QoS list, moves only stale-band requests
-#     to the OC top, and refreshes limits. Requests on real rows (<= row1,
-#     thermal throttling, your own lock) are never touched. 0 = off.
+# 1 = lift leftover QoS caps at the old stock top.
 CPU_GUARD_STALE_TOP=1
 
-# 0 = (default) the OC clock REPLACES the top row: table reads ... 1.9 -> OC.
-# 1 = experimental: INSERT the OC clock as an extra row above the stock rows
-#     (... 1.9 -> 2.0 -> OC). The hardware LUT, the cpufreq table and the EM table
-#     are shifted by one. Applies when a cluster goes from stock to overclocked.
+# 1 = add the OC clock as a new row instead of replacing (experimental).
 CPU_OPP_INSERT=0
 
-# Manual per-chip trim added on top of the LUT-derived little-cluster voltage
-# (raw units, clamped to +-5000, never below the stock row voltage). 0 = off.
+# Little-core voltage trim, +-5000.
 CPU_VOLT_OFFSET_RAW=0
 
-# Voltage ceilings the module enforces for every one-shot write.
-# 2.8 GHz needs a +22500 raw delta from the 82500 raw stock LUT value, so the
-# delta ceiling is 25000. apply_oc.sh passes both ceilings to the module.
+# Voltage safety ceilings.
 CPU_VOLT_MAX_DELTA_RAW=25000
 CPU_VOLT_ABS_MAX_RAW=112000
-# Persistent reassert is retired (it corrupted the LUT); keep at 0.
+# Keep 0: repeated writes can corrupt the LUT.
 CPU_VOLT_REASSERT=0
-# Rebuild the cpufreq stats table after an apply/restore. Kernel managers that read
-# time_in_state (and the stats table in general) only see the new top clock after
-# this. 1 = on (default).
+# 1 = refresh cpufreq stats so apps see the new clock.
 CPU_STATS_REFRESH=1
-# Restore: 0 = put the clock back and leave the LUT voltage as last written
-# until the next reboot (no extra write to that field); 1 = also write the
-# captured stock voltage back, once.
+# 1 = also write stock voltage back on restore.
 CPU_RESTORE_VOLT=0
-# Kept for old configs; apply_oc.sh forces it to 0.
 CPU_VOLT_WRITE_ENABLE=0

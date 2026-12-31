@@ -1,33 +1,11 @@
 #!/system/bin/sh
-# On-device self-test. Run as root and send the log back:
-#
-#   su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/selftest.sh"          # check
-#   su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/selftest.sh apply"    # apply + test
-#   su -c "sh /data/adb/modules/oc_mt6789_g99/scripts/selftest.sh watch"    # record under load
-#
-# check  Read-only: files, config, module parameters, auto-voltage numbers,
-#        guardian wake-up rate, a short CPU timing test. Changes nothing
-#        (the drift test briefly lowers scaling_max_freq and puts it back).
-# apply  Restores stock, times the CPU, applies the profile from
-#        config/config.prop, then repeats the checks with the overclock on:
-#        timing, guardian wake-ups, drift recovery, 25 s of all-core load with
-#        a per-second clock/temperature timeline. Restores stock at the end
-#        unless you add "keep".
-# watch  Does not change clocks. Samples for 60 s (or the number you pass) so
-#        you can start a game/benchmark yourself; add "load" to also run an
-#        all-core busy loop.
-#
-# apply raises clocks. Test with AUTO_APPLY=0 so a hang is fixed by a reboot.
-# The log is written next to the script and copied to /sdcard/oc_selftest.log.
-
-case "$0" in */*) _here=${0%/*} ;; *) _here=. ;; esac
-MODDIR="$(cd "$_here/.." 2>/dev/null && pwd)"
-M=/sys/module/overclock_mt6789/parameters
-mkdir -p "$MODDIR/state" 2>/dev/null
+# Usage (root): selftest.sh [check|apply [keep]|watch [seconds] [load]]
+# apply raises clocks: test with AUTO_APPLY=0.
+MODDIR="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)"
+. "$MODDIR/scripts/oc_lib.sh"
+oc_state_init
 LOG="$MODDIR/state/selftest.log"
 OUT=/sdcard/oc_selftest.log
-CFG="$MODDIR/config/config.prop"
-STATE="$MODDIR/state/applied_state"
 MODE="${1:-check}"
 KEEP=0
 for a in "$@"; do [ "$a" = keep ] && KEEP=1; done
@@ -50,7 +28,7 @@ now_cs() {
 
 rd() { [ -r "$1" ] && cat "$1" 2>/dev/null; }
 rep_cpu() {
-    _v="$(rd "$M/$1")"
+    _v="$(rd "$OC_PARAMS/$1")"
     case "$_v" in ''|*[!0-9]*|4294967295) return 1 ;; esac
     echo "$_v"
 }
@@ -90,11 +68,9 @@ guard_pid() {
 }
 
 oc_active() {
-    c="$(sed -n '2p' "$STATE" 2>/dev/null)"
+    c="$(sed -n '2p' "$OC_STATE" 2>/dev/null)"
     [ -n "$c" ] && [ "$c" != none ]
 }
-
-# ---------------------------------------------------------------- sections
 
 header() {
     sec "Device"
@@ -111,29 +87,29 @@ check_files() {
     sec "Files and config"
     for f in config/config.prop config/device_profile.prop config/extra_crcs.map \
              scripts/oc_lib.sh scripts/apply_oc.sh scripts/restore_oc.sh \
-             scripts/gpu_auto_volt.sh scripts/verify.sh scripts/selftest.sh \
+             scripts/gpu_auto_volt scripts/verify.sh scripts/selftest.sh \
              service.sh customize.sh uninstall.sh webroot/index.html system/bin/kopatch; do
         [ -e "$MODDIR/$f" ] && pass "present: $f" || fail "missing: $f"
     done
     [ -e "$MODDIR/config.sh" ] && fail "old config.sh still present" || pass "no old config.sh"
-    for f in scripts/oc_lib scripts/apply_oc scripts/restore_oc scripts/gpu_auto_volt \
+    for f in scripts/oc_lib scripts/apply_oc scripts/restore_oc \
              scripts/verify scripts/selftest service customize uninstall; do
         sh -n "$MODDIR/$f.sh" 2>/dev/null && pass "syntax ok: $f.sh" || fail "syntax error: $f.sh"
     done
     say "-- config/config.prop (active keys)"
-    grep -v '^[[:space:]]*#' "$CFG" 2>/dev/null | grep -v '^[[:space:]]*$' | while read -r l; do say "   $l"; done
-    bad="$(grep -v '^[[:space:]]*#' "$CFG" | grep -v '^[[:space:]]*$' | grep -v '^[A-Z_0-9]*=-\{0,1\}[0-9]*$')"
+    grep -v '^[[:space:]]*#' "$OC_CONFIG" 2>/dev/null | grep -v '^[[:space:]]*$' | while read -r l; do say "   $l"; done
+    bad="$(grep -v '^[[:space:]]*#' "$OC_CONFIG" | grep -v '^[[:space:]]*$' | grep -v '^[A-Z_0-9]*=-\{0,1\}[0-9]*$')"
     [ -z "$bad" ] && pass "config.prop is plain KEY=INTEGER" || { fail "non-integer config lines:"; say "$bad"; }
     for k in AUTO_APPLY GPU_TARGET_KHZ CPU_LITTLE_TARGET_KHZ CPU_BIG_TARGET_KHZ \
              GPU_VOLT_OFFSET_RAW GPU_FAULT_GUARD CPU_VOLT_OFFSET_RAW; do
-        grep -q "^$k=" "$CFG" && pass "key present: $k" || fail "key missing: $k"
+        grep -q "^$k=" "$OC_CONFIG" && pass "key present: $k" || fail "key missing: $k"
     done
     flush
 }
 
 check_module() {
     sec "Kernel module"
-    if grep -q '^overclock_mt6789 ' /proc/modules 2>/dev/null; then
+    if oc_is_loaded; then
         pass "module loaded"
     else
         fail "module NOT loaded (rest of this section skipped)"
@@ -144,21 +120,21 @@ check_module() {
              cpu_oc_result cpu_oc_apply cpu_lut_table cpu_volt_offset_raw \
              cpu_volt_follow cpu_volt_write_enable cpu_volt_reassert \
              cpu_little_target_khz cpu_big_target_khz; do
-        [ -e "$M/$p" ] && pass "param: $p" || fail "param missing: $p"
+        [ -e "$OC_PARAMS/$p" ] && pass "param: $p" || fail "param missing: $p"
     done
-    say "gpu_oc_result:  $(rd $M/gpu_oc_result)"
-    say "cpu_oc_result:  $(rd $M/cpu_oc_result)"
-    say "cpu_volt_offset_raw=$(rd $M/cpu_volt_offset_raw) follow=$(rd $M/cpu_volt_follow) write_enable=$(rd $M/cpu_volt_write_enable) reassert=$(rd $M/cpu_volt_reassert)"
-    say "applied_state: $(tr '\n' ' ' < "$STATE" 2>/dev/null)"
-    say "-- gpu_opp_table (first 4)"; rd $M/gpu_opp_table | head -4 | while read -r l; do say "   $l"; done
-    sg="$(rd $M/gpu_signed_opp_table)"
+    say "gpu_oc_result:  $(rd $OC_PARAMS/gpu_oc_result)"
+    say "cpu_oc_result:  $(rd $OC_PARAMS/cpu_oc_result)"
+    say "cpu_volt_offset_raw=$(rd $OC_PARAMS/cpu_volt_offset_raw) follow=$(rd $OC_PARAMS/cpu_volt_follow) write_enable=$(rd $OC_PARAMS/cpu_volt_write_enable) reassert=$(rd $OC_PARAMS/cpu_volt_reassert)"
+    say "applied_state: $(tr '\n' ' ' < "$OC_STATE" 2>/dev/null)"
+    say "-- gpu_opp_table (first 4)"; rd $OC_PARAMS/gpu_opp_table | head -4 | while read -r l; do say "   $l"; done
+    sg="$(rd $OC_PARAMS/gpu_signed_opp_table)"
     if [ -n "$sg" ] && [ "$sg" != unavailable ]; then
         pass "gpu_signed_opp_table readable ($(echo "$sg" | wc -l) rows)"
     else
         warn "gpu_signed_opp_table: '$sg' (auto-voltage falls back to fixed anchors)"
     fi
     say "-- gpu_signed_opp_table (first 8)"; echo "$sg" | head -8 | while read -r l; do say "   $l"; done
-    say "-- cpu_lut_table (first 12)"; rd $M/cpu_lut_table | head -12 | while read -r l; do say "   $l"; done
+    say "-- cpu_lut_table (first 12)"; rd $OC_PARAMS/cpu_lut_table | head -12 | while read -r l; do say "   $l"; done
     say "-- cpufreq policies"
     for p in /sys/devices/system/cpu/cpufreq/policy*; do
         say "   $(basename $p) cur=$(rd $p/scaling_cur_freq) min=$(rd $p/scaling_min_freq) max=$(rd $p/scaling_max_freq) gov=$(rd $p/scaling_governor)"
@@ -188,9 +164,9 @@ check_autovolt() {
     fi
     prev=0; mono=1; shape=1
     for k in 1000000 1100000 1150000 1200000 1300000 1400000 1500000 1600000 1650000 1700000; do
-        v="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" "$k" explain 2>&1 | tr '\n' ' ')"
+        v="$("$MODDIR/scripts/gpu_auto_volt" "$k" explain 2>&1 | tr '\n' ' ')"
         say "   $k -> $v"
-        v="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" "$k" 2>/dev/null)"
+        v="$("$MODDIR/scripts/gpu_auto_volt" "$k" 2>/dev/null)"
         case "$v" in
             ''|*[!0-9]*) shape=0 ;;
             *)
@@ -203,13 +179,12 @@ check_autovolt() {
     done
     [ "$shape" = 1 ] && pass "derived voltages in range and on the 625 raw step" || fail "derived GPU voltage out of range or off-step"
     [ "$mono" = 1 ] && pass "derived GPU voltage is monotonic" || fail "derived GPU voltage not monotonic"
-    r="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" 1700000 2>&1 | tr '\n' ' ')"
+    r="$("$MODDIR/scripts/gpu_auto_volt" 1700000 2>&1 | tr '\n' ' ')"
     case "$r" in ''|ERR:*|*[!0-9]*) fail "1.7 GHz should return a raw voltage: $r" ;; *) pass "1.7 GHz accepted ($r raw)" ;; esac
-    r="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" 1800000 explain 2>&1 | tr '\n' ' ')"
+    r="$("$MODDIR/scripts/gpu_auto_volt" 1800000 explain 2>&1 | tr '\n' ' ')"
     case "$r" in ERR:*) pass "1.8 GHz refused: $r" ;; *) fail "1.8 GHz should be refused: $r" ;; esac
-    r="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" 999999 explain 2>&1 | tr '\n' ' ')"
+    r="$("$MODDIR/scripts/gpu_auto_volt" 999999 explain 2>&1 | tr '\n' ' ')"
     case "$r" in ERR:*) pass "below 1.0 GHz refused: $r" ;; *) fail "below 1.0 GHz should be refused: $r" ;; esac
-    say "reference on test unit (no trim): 1.0/1.1 GHz=80625 (806.25 mV), 1.2=85625, 1.3=90625, 1.4=95625, 1.5=100625, 1.6=105625, 1.65=108125, 1.675=109375, 1.7=110625 (1106.25 mV); cap 115000 raw; 1.8 refused"
     flush
 }
 
@@ -305,7 +280,7 @@ timeline() {
     t=0
     while [ $t -lt "$1" ]; do
         c0=/sys/devices/system/cpu/cpufreq/policy$tl; c6=/sys/devices/system/cpu/cpufreq/policy$tb
-        lut="$(rd $M/cpu_lut_table | sed -n '1,3p' | tr '\n' '|' | cut -c1-70)"
+        lut="$(rd $OC_PARAMS/cpu_lut_table | sed -n '1,3p' | tr '\n' '|' | cut -c1-70)"
         say "$t | $(rd $c0/scaling_cur_freq)/$(rd $c0/scaling_max_freq) | $(rd $c6/scaling_cur_freq)/$(rd $c6/scaling_max_freq) | $(gpu_cur_freq) | $(soc_temp) | $lut"
         sleep 1; t=$((t + 1))
     done
@@ -317,7 +292,7 @@ timeline() {
 
 kernel_log() {
     sec "Kernel log (matching lines, last 60)"
-    dmesg 2>/dev/null | grep -iE 'oc_mt6789|overclock_mt6789|mali|gpufreq|cpufreq|eem|mcupm|kprobe|panic|BUG:|WARN|fault|reset' | tail -n 60 | while read -r l; do say "$l"; done
+    dmesg 2>/dev/null | grep -iE 'overclock_mt6789|overclock_mt6789|mali|gpufreq|cpufreq|eem|mcupm|kprobe|panic|BUG:|WARN|fault|reset' | tail -n 60 | while read -r l; do say "$l"; done
     say "-- load.log (last 40)"
     tail -n 40 "$MODDIR/state/load.log" 2>/dev/null | while read -r l; do say "   $l"; done
     [ -r /sys/kernel/debug/kprobes/list ] && { say "-- kprobes"; head -20 /sys/kernel/debug/kprobes/list | while read -r l; do say "   $l"; done; }
@@ -331,12 +306,10 @@ summary() {
     flush
 }
 
-# ---------------------------------------------------------------- modes
-
 header
 check_files
 check_module
-grep -q '^overclock_mt6789 ' /proc/modules 2>/dev/null || { summary; exit 1; }
+oc_is_loaded || { summary; exit 1; }
 check_autovolt
 case "$MODE" in
     check)
@@ -347,22 +320,22 @@ case "$MODE" in
         ;;
     apply)
         sec "Apply test"
-        say "profile: $(grep -E '^(GPU_TARGET_KHZ|CPU_LITTLE_TARGET_KHZ|CPU_BIG_TARGET_KHZ)=' "$CFG" | tr '\n' ' ')"
+        say "profile: $(grep -E '^(GPU_TARGET_KHZ|CPU_LITTLE_TARGET_KHZ|CPU_BIG_TARGET_KHZ)=' "$OC_CONFIG" | tr '\n' ' ')"
         say "starting from stock"; sh "$MODDIR/scripts/restore_oc.sh" >/dev/null 2>&1; sleep 2
-        say "gpu_oc_result after restore: $(rd $M/gpu_oc_result)"
+        say "gpu_oc_result after restore: $(rd $OC_PARAMS/gpu_oc_result)"
         bench stock
         f0="$(fault_count)"
         say "applying GPU..."; flush
         sh "$MODDIR/scripts/apply_oc.sh" gpu >/dev/null 2>&1; sleep 2
-        say "gpu_oc_result: $(rd $M/gpu_oc_result)"
-        case "$(rd $M/gpu_oc_result)" in OK:*) pass "GPU apply OK" ;; *) fail "GPU apply: $(rd $M/gpu_oc_result)" ;; esac
+        say "gpu_oc_result: $(rd $OC_PARAMS/gpu_oc_result)"
+        case "$(rd $OC_PARAMS/gpu_oc_result)" in OK:*) pass "GPU apply OK" ;; *) fail "GPU apply: $(rd $OC_PARAMS/gpu_oc_result)" ;; esac
         say "applying CPU..."; flush
         sh "$MODDIR/scripts/apply_oc.sh" cpu >/dev/null 2>&1; sleep 2
-        say "cpu_oc_result: $(rd $M/cpu_oc_result)"
-        case "$(rd $M/cpu_oc_result)" in OK:*) pass "CPU apply OK" ;; *) fail "CPU apply: $(rd $M/cpu_oc_result)" ;; esac
+        say "cpu_oc_result: $(rd $OC_PARAMS/cpu_oc_result)"
+        case "$(rd $OC_PARAMS/cpu_oc_result)" in OK:*) pass "CPU apply OK" ;; *) fail "CPU apply: $(rd $OC_PARAMS/cpu_oc_result)" ;; esac
         f1="$(fault_count)"
         [ "$f1" -gt "$f0" ] && fail "new GPU fault lines after apply ($f0 -> $f1)" || pass "no new GPU fault lines ($f0 -> $f1)"
-        say "applied_state: $(tr '\n' ' ' < "$STATE" 2>/dev/null)"
+        say "applied_state: $(tr '\n' ' ' < "$OC_STATE" 2>/dev/null)"
         sh "$MODDIR/scripts/verify.sh" 2>&1 | while read -r l; do say "   $l"; done
         flush
         bench oc

@@ -1,9 +1,5 @@
 #!/system/bin/sh
-# KernelSU install-time script.
-# Patches the bundled UNPATCHED oc_mt6789.ko exactly once, using CRC values
-# harvested from the device it is being flashed on, and rewrites the module's
-# vermagic to the running kernel.
-
+# Install: check device, patch the .ko for this kernel, migrate config.
 DEVICE_PROFILE="$MODPATH/config/device_profile.prop"
 MODDIR="$MODPATH"
 if [ ! -f "$MODPATH/scripts/oc_lib.sh" ]; then
@@ -19,8 +15,8 @@ ui_print "- RenVerist (Samsung G99, Kernel 6.12)"
 if ! oc_check_target; then
     abort "Unsupported device or One UI version"
 fi
-if [ ! -f "$MODPATH/oc_mt6789.ko" ]; then
-    abort "Missing unpatched oc_mt6789.ko"
+if [ ! -f "$MODPATH/overclock_mt6789.ko" ]; then
+    abort "Missing unpatched overclock_mt6789.ko"
 fi
 if [ ! -f "$OC_KOPATCH" ]; then
     abort "Missing system/bin/kopatch"
@@ -35,7 +31,7 @@ if [ ! -x "$OC_KOPATCH" ]; then
 fi
 
 for _f in service.sh uninstall.sh scripts/oc_lib.sh scripts/apply_oc.sh scripts/restore_oc.sh \
-          scripts/gpu_auto_volt.sh scripts/verify.sh scripts/selftest.sh scripts/cpu_diag.sh; do
+          scripts/gpu_auto_volt scripts/verify.sh scripts/selftest.sh scripts/cpu_diag.sh; do
     [ -f "$MODPATH/$_f" ] && chmod 0755 "$MODPATH/$_f"
 done
 
@@ -47,25 +43,27 @@ ui_print "- One UI: $(getprop_first ro.build.version.oneui.release ro.build.vers
 ui_print "- Kernel: $(uname -r)"
 ui_print "- Harvesting CRCs from device modules"
 
-"$OC_KOPATCH" patch "$MODPATH/oc_mt6789.ko" \
+"$OC_KOPATCH" patch "$MODPATH/overclock_mt6789.ko" \
     --module-dir /vendor/lib/modules \
     --module-dir /vendor_dlkm/lib/modules \
     --extra-crcs "$MODPATH/config/extra_crcs.map" \
     --vermagic "$(uname -r)" \
-    --output "$MODPATH/oc_mt6789.ko.patched" \
+    --output "$MODPATH/overclock_mt6789.ko.patched" \
     --strict \
     --prune-missing || abort "CRC/vermagic patch failed; module was not installed"
 
-mv -f "$MODPATH/oc_mt6789.ko.patched" "$MODPATH/oc_mt6789.ko"
-chmod 0644 "$MODPATH/oc_mt6789.ko"
+mv -f "$MODPATH/overclock_mt6789.ko.patched" "$MODPATH/overclock_mt6789.ko"
+chmod 0644 "$MODPATH/overclock_mt6789.ko"
 printf '%s\n' "$(uname -r)" > "$OC_STATE_DIR/flashed_kernel"
 
-MODID="$(sed -n 's/^id=//p' "$MODPATH/module.prop" | head -n 1)"
+MODID="${MODPATH##*/}"
 MODROOT=/data/adb/modules
 OLD="$MODROOT/$MODID"
 NEW_BUILD="$(oc_disk_build "$MODPATH")"
 ui_print " "
 ui_print "- Module build: $NEW_BUILD"
+
+LEGACY="$MODROOT/$OC_LEGACY_ID"
 
 ko_build() {
     "$OC_KOPATCH" info "$1" version 2>/dev/null | head -n 1
@@ -80,6 +78,7 @@ if oc_is_loaded; then
     else
         ui_print "- Old kernel module build in memory: ${LOADED_BUILD:-1.0.0 or older}"
         MODDIR="$OLD"
+        [ -f "$OLD/scripts/restore_oc.sh" ] || MODDIR="$LEGACY"
         if oc_try_unload; then
             ui_print "- Old kernel module unloaded; the new one loads on next boot"
         else
@@ -90,8 +89,8 @@ if oc_is_loaded; then
     fi
 fi
 
-if [ -f "$OLD/oc_mt6789.ko" ]; then
-    OLD_BUILD="$(ko_build "$OLD/oc_mt6789.ko")"
+if [ -f "$OLD/overclock_mt6789.ko" ]; then
+    OLD_BUILD="$(ko_build "$OLD/overclock_mt6789.ko")"
     if [ "$OLD_BUILD" = "$NEW_BUILD" ] && [ "$NEW_BUILD" != "unknown" ]; then
         ui_print "- Installed kernel module is the same build; refreshed"
     else
@@ -111,22 +110,26 @@ for _d in "$MODROOT"/*/ /data/adb/modules_update/*/; do
     [ "$_d" = "$OLD" ] && continue
     [ "$_d" = "$MODPATH" ] && continue
     [ "$_d" = "/data/adb/modules_update/$MODID" ] && continue
-    [ -f "$_d/oc_mt6789.ko" ] || continue
-    ui_print "- Duplicate module folder found: ${_d##*/} (build $(ko_build "$_d/oc_mt6789.ko"))"
-    rm -f "$_d/oc_mt6789.ko" 2>/dev/null
+    _ko="$_d/overclock_mt6789.ko"
+    [ -f "$_ko" ] || _ko="$_d/$OC_LEGACY_KO"
+    [ -f "$_ko" ] || continue
+    ui_print "- Duplicate module folder found: ${_d##*/} (build $(ko_build "$_ko"))"
+    rm -f "$_ko" 2>/dev/null
     touch "$_d/disable" 2>/dev/null
     ui_print "  removed its kernel module and disabled it"
 done
 
-for _f in /data/local/tmp/overclock_mt6789.ko /data/local/tmp/oc_mt6789.ko; do
+for _f in /data/local/tmp/overclock_mt6789.ko /data/local/tmp/$OC_LEGACY_KO; do
     [ -f "$_f" ] || continue
     ui_print "- Removing stray kernel module copy: $_f"
     rm -f "$_f" 2>/dev/null
 done
 
 printf '%s\n' "$NEW_BUILD" > "$OC_STATE_DIR/installed_build"
+
 migrate_config() {
     _old="$OLD/config/config.prop"
+    [ -f "$_old" ] || _old="$LEGACY/config/config.prop"
     _new="$MODPATH/config/config.prop"
     [ -f "$_old" ] && [ -f "$_new" ] || return 0
     _n=0

@@ -1,10 +1,4 @@
-# CRC overrides for vmlinux symbols that no stock vendor .ko references, so
-# they cannot be harvested from the phone's modules. Format: one
-# "<symbol> <crc-hex>" pair per line.
-#
-# These values are the same on the supported One UI 9 MT6789 kernels (checked
-# against the A07 boot image and the upstream UltraLemon A15 list). The device
-# harvest still runs first and normally supplies every other symbol.
+# CRCs missing from vendor modules: "<symbol> <crc-hex>".
 bus_find_device 2e26aecb
 device_match_name 416ddd34
 platform_bus_type 17a5a85a

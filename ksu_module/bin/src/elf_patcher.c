@@ -257,6 +257,7 @@ int patch_ko_file(const PatchConfig *cfg, const CrcTable *table) {
     }
 
     int changed = 0;
+    int resolved = 0;
     int skipped = 0;
     int missing = 0;
 
@@ -280,9 +281,12 @@ int patch_ko_file(const PatchConfig *cfg, const CrcTable *table) {
                     fprintf(stderr, "missing CRC: %s\n", name);
                     missing++;
                 }
-            } else if (old_crc != new_crc) {
-                write_le64_from_u32(entry, new_crc);
-                changed++;
+            } else {
+                resolved++;
+                if (old_crc != new_crc) {
+                    write_le64_from_u32(entry, new_crc);
+                    changed++;
+                }
             }
         }
     }
@@ -315,9 +319,12 @@ int patch_ko_file(const PatchConfig *cfg, const CrcTable *table) {
                         fprintf(stderr, "missing CRC: %s\n", sym);
                         missing++;
                     }
-                } else if (old_crc != new_crc) {
-                    write_le32(crc_ptr, new_crc);
-                    changed++;
+                } else {
+                    resolved++;
+                    if (old_crc != new_crc) {
+                        write_le32(crc_ptr, new_crc);
+                        changed++;
+                    }
                 }
                 idx++;
             }
@@ -326,7 +333,8 @@ int patch_ko_file(const PatchConfig *cfg, const CrcTable *table) {
     }
 
     printf("patched %d CRC entries; skipped %d; missing %d\n",
-           changed, skipped, missing);
+           resolved, skipped, missing);
+    printf("CRC values rewritten: %d\n", changed);
     if (missing > 0 && cfg->strict) {
         fprintf(stderr, "strict mode: refusing to accept missing CRCs\n");
         free(buf);

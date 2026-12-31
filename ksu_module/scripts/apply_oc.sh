@@ -1,18 +1,12 @@
 #!/system/bin/sh
-# Apply the configured overclock to the already-loaded module.
-
-case "$0" in */*) _here=${0%/*} ;; *) _here=. ;; esac
-MODDIR="$(cd "$_here/.." 2>/dev/null && pwd)"
-CONFIG="$MODDIR/config/config.prop"
+# Usage: apply_oc.sh [gpu|cpu]
+MODDIR="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)"
 [ -f "$MODDIR/scripts/oc_lib.sh" ] || { echo "ERR: scripts/oc_lib.sh missing, reinstall the module"; exit 1; }
 . "$MODDIR/scripts/oc_lib.sh"
 oc_state_init
-LOG="$OC_STATE_DIR/load.log"
-STATE="$OC_STATE_DIR/applied_state"
-M="$OC_PARAMS"
 
 log() {
-    echo "$(date '+%Y-%m-%d %H:%M:%S') [apply] $*" >> "$LOG" 2>/dev/null
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [apply] $*" >> "$OC_LOG" 2>/dev/null
 }
 
 sleep_ms() {
@@ -45,12 +39,12 @@ round_down() {
     echo $(( value / step * step ))
 }
 
-if [ ! -d "$M" ]; then
+if [ ! -d "$OC_PARAMS" ]; then
     log "module parameters are missing; not loaded"
     exit 1
 fi
 
-[ -f "$CONFIG" ] && . "$CONFIG"
+[ -f "$OC_CONFIG" ] && . "$OC_CONFIG"
 GPU_VOLT_AUTO=1
 CPU_VOLT_AUTO=1
 CPU_VOLT_WRITE_ENABLE=0
@@ -88,11 +82,6 @@ if [ "${AUTO_APPLY:-0}" != "1" ] && [ -z "$mode" ]; then
     exit 0
 fi
 
-# ---------------- Boot fallback ----------------
-# A saved Advanced-only clock must not be applied at boot once Advanced is off.
-# Fall back to GPU 1.6 GHz with CPU 2.1/2.3 GHz, the pairing that passed combined
-# stress testing. The highest basic CPU clocks are not safe next to GPU 1.6 GHz.
-# config.prop is left unchanged.
 over() { is_uint "$1" && [ "$1" -gt "$2" ]; }
 
 if [ -z "$mode" ] && [ "${ADVANCED_PRESETS:-0}" != "1" ]; then
@@ -113,10 +102,10 @@ if [ -z "$mode" ] && [ "${ADVANCED_PRESETS:-0}" != "1" ]; then
     fi
 fi
 
-prev_gpu="$(sed -n '1p' "$STATE" 2>/dev/null)"
-prev_cpu="$(sed -n '2p' "$STATE" 2>/dev/null)"
+prev_gpu="$(sed -n '1p' "$OC_STATE" 2>/dev/null)"
+prev_cpu="$(sed -n '2p' "$OC_STATE" 2>/dev/null)"
 cur_key="$(oc_instance_key 2>/dev/null)"
-stored_key="$(sed -n '3p' "$STATE" 2>/dev/null)"
+stored_key="$(sed -n '3p' "$OC_STATE" 2>/dev/null)"
 if [ -z "$cur_key" ] || [ "$stored_key" != "$cur_key" ]; then
     [ -n "$prev_gpu$prev_cpu" ] && log "applied_state is from another module instance; ignoring it"
     prev_gpu=none
@@ -138,7 +127,7 @@ esac
 gpu_state="${prev_gpu:-none}"
 cpu_state="${prev_cpu:-none}"
 
-# ---------------- GPU ----------------
+# ---- GPU ----
 if [ "$apply_gpu" = "1" ]; then
     if ! is_uint "${GPU_TARGET_KHZ:-}"; then
         fail "invalid GPU_TARGET_KHZ; skipping GPU"
@@ -154,7 +143,7 @@ if [ "$apply_gpu" = "1" ]; then
 
         volt=""
         if [ "${GPU_VOLT_AUTO:-1}" = "1" ]; then
-            volt="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" "$gpu_khz" 2>/dev/null)"
+            volt="$("$MODDIR/scripts/gpu_auto_volt" "$gpu_khz" 2>/dev/null)"
             case "$volt" in
                 ''|*[!0-9]*)
                     log "GPU auto voltage unavailable for $gpu_khz ($volt); using fallback"
@@ -192,29 +181,29 @@ if [ "$apply_gpu" = "1" ]; then
                 gpu_state="$desired"
             else
                 faults_before="$(gpu_fault_count)"
-                line="$(grep -m1 '^\[ *0\]' "$M/gpu_opp_table" 2>/dev/null)"
+                line="$(grep -m1 '^\[ *0\]' "$OC_PARAMS/gpu_opp_table" 2>/dev/null)"
                 cur="$(echo "$line" | sed -n 's/^\[ *0\][^0-9]*\([0-9][0-9]*\) KHz.*/\1/p')"
                 is_uint "$cur" || cur=0
                 if [ "$cur" -gt 0 ] && [ "$gpu_khz" -gt "$cur" ]; then
                     next=$(( (cur / gpu_step + 1) * gpu_step ))
                     while [ "$next" -lt "$gpu_khz" ]; do
-                        iv="$(sh "$MODDIR/scripts/gpu_auto_volt.sh" "$next" 2>/dev/null)"
+                        iv="$("$MODDIR/scripts/gpu_auto_volt" "$next" 2>/dev/null)"
                         case "$iv" in ''|*[!0-9]*) iv="$volt" ;; esac
-                        echo "$next" > "$M/gpu_target_khz"
-                        echo "$iv"   > "$M/gpu_target_volt"
-                        echo "$iv"   > "$M/gpu_target_vsram"
-                        echo 1       > "$M/gpu_oc_apply"
+                        echo "$next" > "$OC_PARAMS/gpu_target_khz"
+                        echo "$iv"   > "$OC_PARAMS/gpu_target_volt"
+                        echo "$iv"   > "$OC_PARAMS/gpu_target_vsram"
+                        echo 1       > "$OC_PARAMS/gpu_oc_apply"
                         log "GPU ramp: $next kHz @ $iv raw"
                         sleep_ms "${GPU_STEP_DELAY_MS:-300}"
                         next=$((next + gpu_step))
                     done
                 fi
 
-                echo "$gpu_khz" > "$M/gpu_target_khz"
-                echo "$volt"    > "$M/gpu_target_volt"
-                echo "$vsram"   > "$M/gpu_target_vsram"
-                echo 1          > "$M/gpu_oc_apply"
-                res="$(cat "$M/gpu_oc_result" 2>/dev/null)"
+                echo "$gpu_khz" > "$OC_PARAMS/gpu_target_khz"
+                echo "$volt"    > "$OC_PARAMS/gpu_target_volt"
+                echo "$vsram"   > "$OC_PARAMS/gpu_target_vsram"
+                echo 1          > "$OC_PARAMS/gpu_oc_apply"
+                res="$(cat "$OC_PARAMS/gpu_oc_result" 2>/dev/null)"
                 log "GPU: $gpu_khz kHz @ $volt raw (auto=$([ "${GPU_VOLT_AUTO:-1}" = 1 ] && echo 1 || echo 0), vsram=$vsram)"
                 log "GPU result: $res"
                 case "$res" in
@@ -226,9 +215,9 @@ if [ "$apply_gpu" = "1" ]; then
                     faults_after="$(gpu_fault_count)"
                     if [ "$faults_after" -gt "$faults_before" ]; then
                         log "GPU fault guard: new Mali fault/reset lines ($faults_before -> $faults_after) at $gpu_khz kHz @ $volt raw; restoring stock"
-                        echo 0 > "$M/gpu_target_khz"
-                        echo 1 > "$M/gpu_oc_apply"
-                        log "GPU restore result: $(cat "$M/gpu_oc_result" 2>/dev/null)"
+                        echo 0 > "$OC_PARAMS/gpu_target_khz"
+                        echo 1 > "$OC_PARAMS/gpu_oc_apply"
+                        log "GPU restore result: $(cat "$OC_PARAMS/gpu_oc_result" 2>/dev/null)"
                         gpu_state="none"
                         fail "GPU fault guard: Mali faults at $gpu_khz kHz @ $volt raw, stock restored"
                     fi
@@ -240,7 +229,7 @@ if [ "$apply_gpu" = "1" ]; then
     fi
 fi
 
-# ---------------- CPU ----------------
+# ---- CPU ----
 if [ "$apply_cpu" = "1" ]; then
     if ! is_uint "${CPU_LITTLE_TARGET_KHZ:-}"; then
         fail "invalid CPU_LITTLE_TARGET_KHZ; skipping CPU"
@@ -292,23 +281,23 @@ if [ "$apply_cpu" = "1" ]; then
             log "CPU already applied: little=$ll big=$bb voltage_mode=$eff_mode"
             cpu_state="$desired"
         else
-            echo 0 > "$M/cpu_volt_reassert"
-            echo 0 > "$M/cpu_volt_write_enable"
-            echo 1 > "$M/cpu_volt_follow"
+            echo 0 > "$OC_PARAMS/cpu_volt_reassert"
+            echo 0 > "$OC_PARAMS/cpu_volt_write_enable"
+            echo 1 > "$OC_PARAMS/cpu_volt_follow"
             case "${CPU_VOLT_OFFSET_RAW:-0}" in
-                ''|-|*[!0-9-]*|*?-*) echo 0 > "$M/cpu_volt_offset_raw" 2>/dev/null ;;
-                *) echo "${CPU_VOLT_OFFSET_RAW:-0}" > "$M/cpu_volt_offset_raw" 2>/dev/null ;;
+                ''|-|*[!0-9-]*|*?-*) echo 0 > "$OC_PARAMS/cpu_volt_offset_raw" 2>/dev/null ;;
+                *) echo "${CPU_VOLT_OFFSET_RAW:-0}" > "$OC_PARAMS/cpu_volt_offset_raw" 2>/dev/null ;;
             esac
 
-            rep_l="$(cat "$M/cpu_little_rep_cpu" 2>/dev/null)"
-            rep_b="$(cat "$M/cpu_big_rep_cpu" 2>/dev/null)"
+            rep_l="$(cat "$OC_PARAMS/cpu_little_rep_cpu" 2>/dev/null)"
+            rep_b="$(cat "$OC_PARAMS/cpu_big_rep_cpu" 2>/dev/null)"
             is_uint "$rep_l" && [ "$rep_l" -lt 64 ] || rep_l=0
             is_uint "$rep_b" && [ "$rep_b" -lt 64 ] || rep_b=6
             cur_l="$(cat /sys/devices/system/cpu/cpu$rep_l/cpufreq/cpuinfo_max_freq 2>/dev/null)"
             cur_b="$(cat /sys/devices/system/cpu/cpu$rep_b/cpufreq/cpuinfo_max_freq 2>/dev/null)"
             if ! is_uint "$cur_l" || ! is_uint "$cur_b"; then
                 fail "CPU: cannot read cpuinfo_max_freq for cpu$rep_l/cpu$rep_b; refusing to guess a starting clock"
-                printf '%s\n%s\n%s\n' "${gpu_state:-none}" "none" "$(oc_instance_key 2>/dev/null)" > "$STATE" 2>/dev/null
+                printf '%s\n%s\n%s\n' "${gpu_state:-none}" "none" "$(oc_instance_key 2>/dev/null)" > "$OC_STATE" 2>/dev/null
                 exit 3
             fi
             l="$(round_down "$cpu_step" "$cur_l")"
@@ -318,18 +307,18 @@ if [ "$apply_cpu" = "1" ]; then
             [ "$ll_target" -eq 0 ] && ll_target="$l"
             [ "$bb_target" -eq 0 ] && bb_target="$b"
 
-            echo 0                                > "$M/cpu_little_volt_raw"
-            echo "${CPU_BIG_STOCK_VOLT_RAW:-0}" > "$M/cpu_big_volt_raw"
-            echo 1 > "$M/cpu_volt_pin_nonlittle" 2>/dev/null
+            echo 0                                > "$OC_PARAMS/cpu_little_volt_raw"
+            echo "${CPU_BIG_STOCK_VOLT_RAW:-0}" > "$OC_PARAMS/cpu_big_volt_raw"
+            echo 1 > "$OC_PARAMS/cpu_volt_pin_nonlittle" 2>/dev/null
             volt_delta="${CPU_VOLT_MAX_DELTA_RAW:-25000}"
             is_uint "$volt_delta" || volt_delta=25000
             volt_abs="${CPU_VOLT_ABS_MAX_RAW:-112000}"
             is_uint "$volt_abs" || volt_abs=112000
-            echo "$volt_delta" > "$M/cpu_volt_max_delta_raw" 2>/dev/null
-            echo "$volt_abs" > "$M/cpu_volt_abs_max_raw" 2>/dev/null
-            echo "${CPU_GUARD_FORCE_MAX:-0}" > "$M/cpu_guard_force_max" 2>/dev/null
-            echo "${CPU_GUARD_STALE_TOP:-1}" > "$M/cpu_guard_stale_top" 2>/dev/null
-            echo "${CPU_OPP_INSERT:-0}" > "$M/cpu_opp_insert" 2>/dev/null
+            echo "$volt_delta" > "$OC_PARAMS/cpu_volt_max_delta_raw" 2>/dev/null
+            echo "$volt_abs" > "$OC_PARAMS/cpu_volt_abs_max_raw" 2>/dev/null
+            echo "${CPU_GUARD_FORCE_MAX:-0}" > "$OC_PARAMS/cpu_guard_force_max" 2>/dev/null
+            echo "${CPU_GUARD_STALE_TOP:-1}" > "$OC_PARAMS/cpu_guard_stale_top" 2>/dev/null
+            echo "${CPU_OPP_INSERT:-0}" > "$OC_PARAMS/cpu_opp_insert" 2>/dev/null
 
             guard=0
             while { [ "$l" -ne "$ll_target" ] || [ "$b" -ne "$bb_target" ]; } && [ "$guard" -lt 30 ]; do
@@ -343,44 +332,44 @@ if [ "$apply_cpu" = "1" ]; then
                 elif [ "$b" -gt "$bb_target" ]; then
                     b=$((b - cpu_step)); [ "$b" -lt "$bb_target" ] && b="$bb_target"
                 fi
-                echo "$l" > "$M/cpu_little_target_khz"
-                echo "$b" > "$M/cpu_big_target_khz"
+                echo "$l" > "$OC_PARAMS/cpu_little_target_khz"
+                echo "$b" > "$OC_PARAMS/cpu_big_target_khz"
                 if [ "$eff_mode" = "1" ]; then
-                    echo 1 > "$M/cpu_volt_write_enable"
+                    echo 1 > "$OC_PARAMS/cpu_volt_write_enable"
                 fi
-                echo 1 > "$M/cpu_oc_apply"
+                echo 1 > "$OC_PARAMS/cpu_oc_apply"
                 if [ "$eff_mode" = "1" ]; then
-                    echo 0 > "$M/cpu_volt_write_enable"
+                    echo 0 > "$OC_PARAMS/cpu_volt_write_enable"
                 fi
                 log "CPU ramp: little=$l big=$b voltage=$([ "$eff_mode" = "1" ] && echo written || echo untouched)"
                 sleep_ms "${CPU_STEP_DELAY_MS:-400}"
                 guard=$((guard + 1))
             done
             if [ "$guard" -eq 0 ]; then
-                echo "$ll_target" > "$M/cpu_little_target_khz"
-                echo "$bb_target" > "$M/cpu_big_target_khz"
-                echo 1     > "$M/cpu_volt_write_enable"
-                echo 1     > "$M/cpu_oc_apply"
-                echo 0     > "$M/cpu_volt_write_enable"
+                echo "$ll_target" > "$OC_PARAMS/cpu_little_target_khz"
+                echo "$bb_target" > "$OC_PARAMS/cpu_big_target_khz"
+                echo 1     > "$OC_PARAMS/cpu_volt_write_enable"
+                echo 1     > "$OC_PARAMS/cpu_oc_apply"
+                echo 0     > "$OC_PARAMS/cpu_volt_write_enable"
                 log "CPU: one-shot derived voltage at unchanged clocks"
             fi
-            echo 0 > "$M/cpu_volt_write_enable"
-            echo 0 > "$M/cpu_volt_reassert"
+            echo 0 > "$OC_PARAMS/cpu_volt_write_enable"
+            echo 0 > "$OC_PARAMS/cpu_volt_reassert"
             log "CPU: one-shot auto voltage (written per step, big pinned stock)"
-            res="$(cat "$M/cpu_oc_result" 2>/dev/null)"
+            res="$(cat "$OC_PARAMS/cpu_oc_result" 2>/dev/null)"
             log "CPU result: $res"
             case "$res" in
                 OK:*) cpu_state="$desired" ;;
                 *)    cpu_state="none"; fail "CPU apply failed: $res" ;;
             esac
             if [ "${CPU_STATS_REFRESH:-1}" = "1" ]; then
-                echo 1 > "$M/cpu_stats_refresh"
-                echo 2 > "$M/cpu_stats_refresh"
-                log "CPU stats: $(cat "$M/cpu_stats_refresh" 2>/dev/null)"
+                echo 1 > "$OC_PARAMS/cpu_stats_refresh"
+                echo 2 > "$OC_PARAMS/cpu_stats_refresh"
+                log "CPU stats: $(cat "$OC_PARAMS/cpu_stats_refresh" 2>/dev/null)"
             fi
         fi
     fi
 fi
 
-printf '%s\n%s\n%s\n' "${gpu_state:-none}" "${cpu_state:-none}" "$(oc_instance_key 2>/dev/null)" > "$STATE" 2>/dev/null
+printf '%s\n%s\n%s\n' "${gpu_state:-none}" "${cpu_state:-none}" "$(oc_instance_key 2>/dev/null)" > "$OC_STATE" 2>/dev/null
 exit "$rc"

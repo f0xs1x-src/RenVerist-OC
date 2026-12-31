@@ -83,7 +83,6 @@ function highestBasic(kind: PickerKind): number {
   return Math.max(...PRESETS[kind].filter((opt) => !opt.advanced).map((opt) => opt.val));
 }
 
-// Advanced off: pull hidden (advanced-only) selections back to the highest basic preset.
 function clampCpu(kind: Exclude<PickerKind, "gpu">, khz: number): number {
   return advancedStore.get().enabled ? khz : Math.min(khz, highestBasic(kind));
 }
@@ -139,7 +138,6 @@ export async function loadDevice(): Promise<void> {
   const version = getParam("version", prop) || "-";
   const loaded = Boolean(params.gpu_oc_result || params.cpu_oc_result);
   if (config) syncAdvancedPresets(cfg.ADVANCED_PRESETS === "1");
-  // The boot script needs AUTO_APPLY as well as the per-side switch.
   const autoApply = cfg.AUTO_APPLY === "1";
   const autoGpu = autoApply && cfg.AUTO_GPU === "1";
   const autoCpu = autoApply && cfg.AUTO_CPU === "1";

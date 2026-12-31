@@ -72,7 +72,6 @@
   color: var(--tx); word-break: break-word;
 }
 
-/* M3 Expressive: decorative circle in the hero banner */
 .card.hero::after {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   width: 190px; height: 190px; border-radius: 50%;

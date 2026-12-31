@@ -73,7 +73,6 @@ int main(int argc, char **argv) {
     CrcTable table;
     crc_table_init(&table);
 
-    // Order: bundled maps, device harvest, then explicit overrides.
     for (int i = 0; i < cfg.crc_map_count; i++) {
         crc_table_load_map(&table, cfg.crc_maps[i]);
     }

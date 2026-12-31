@@ -1,13 +1,6 @@
 name: Build (Samsung MT6789 / One UI 9 / Linux 6.12)
 
-# Builds overclock_mt6789.ko against the GKI android16-6.12 kernel using the
-# phone's own /proc/config.gz (config/mt6789_6.12.69.config), then forces the
-# vermagic release string to match the phone's `uname -r` so insmod accepts it.
-#
-# Symbol CRCs and vermagic are rewritten on the phone at install/boot time from
-# the device's own stock modules. The compile-time config/Module.symvers only
-# supplies the imported-symbol table for modpost; its CRC values are replaced
-# on-device and do not have to match any particular firmware.
+# Builds the module for GKI android16-6.12. CRCs and vermagic are patched on the phone.
 
 on:
   push:
@@ -114,9 +107,20 @@ jobs:
         run: |
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" \
             -std=c11 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -Wno-sign-compare \
-            main.c crc_table.c elf_patcher.c -o /tmp/kopatch -static -s
+            src/main.c src/crc_table.c src/elf_patcher.c -o /tmp/kopatch -static -s
           file /tmp/kopatch
           readelf -h /tmp/kopatch | grep -E 'Class:|Machine:'
+
+      - name: Build ARM64 GPU auto-voltage helper (Rust)
+        working-directory: overclock_mt6789/ksu_module/scripts
+        run: |
+          rustup target add aarch64-linux-android
+          rustc --edition 2021 -O --target aarch64-linux-android \
+            -C linker="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" \
+            -C strip=symbols \
+            src/gpu_auto_volt.rs -o gpu_auto_volt
+          file gpu_auto_volt
+          readelf -h gpu_auto_volt | grep -E 'Class:|Machine:'
 
       - name: Install repo tool
         run: |
@@ -228,7 +232,7 @@ jobs:
         run: |
           STAGE=$(mktemp -d)
           cp -r ksu_module/. "$STAGE"/
-          rm -rf "$STAGE"/webroot
+          rm -rf "$STAGE"/webroot "$STAGE"/scripts/src
           mkdir -p "$STAGE"/webroot
           cp -r webui/dist/. "$STAGE"/webroot/
           test -f "$STAGE"/webroot/index.html
@@ -237,7 +241,7 @@ jobs:
             echo "::error::Remote font reference found in staged WebUI"
             exit 1
           fi
-          cp overclock_mt6789.ko "$STAGE"/oc_mt6789.ko
+          cp overclock_mt6789.ko "$STAGE"/overclock_mt6789.ko
           mkdir -p "$STAGE"/system/bin
           install -m 0755 /tmp/kopatch "$STAGE"/system/bin/kopatch
           rm -rf "$STAGE"/bin
@@ -252,15 +256,15 @@ jobs:
           chmod 0755 "$STAGE"/system/bin/kopatch "$STAGE"/customize.sh "$STAGE"/service.sh \
             "$STAGE"/uninstall.sh "$STAGE"/scripts/oc_lib.sh \
             "$STAGE"/scripts/apply_oc.sh "$STAGE"/scripts/restore_oc.sh \
-            "$STAGE"/scripts/gpu_auto_volt.sh "$STAGE"/scripts/verify.sh \
+            "$STAGE"/scripts/gpu_auto_volt "$STAGE"/scripts/verify.sh \
             "$STAGE"/scripts/selftest.sh
 
-          ( cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/overclock_mt6789/oc_mt6789_g99_ksu.zip" . -x ".*" )
+          ( cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/overclock_mt6789/renverist-oc.zip" . -x ".*" )
           echo "Verifying the zip actually stored the executable bit:"
-          python3 -c "import zipfile,sys; z=zipfile.ZipFile('oc_mt6789_g99_ksu.zip'); m=(z.getinfo('system/bin/kopatch').external_attr>>16)&0o777; print('system/bin/kopatch mode in zip:', oct(m)); sys.exit(0 if m&0o111 else 1)"
+          python3 -c "import zipfile,sys; z=zipfile.ZipFile('renverist-oc.zip'); m=(z.getinfo('system/bin/kopatch').external_attr>>16)&0o777; print('system/bin/kopatch mode in zip:', oct(m)); sys.exit(0 if m&0o111 else 1)"
 
       - name: Upload KernelSU module artifact
         uses: actions/upload-artifact@v6
         with:
-          name: oc_mt6789_g99-ksu-module
-          path: overclock_mt6789/oc_mt6789_g99_ksu.zip
+          name: renverist-oc-module
+          path: overclock_mt6789/renverist-oc.zip

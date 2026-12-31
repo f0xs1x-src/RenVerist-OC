@@ -1,10 +1,7 @@
 #!/system/bin/sh
-# KernelSU loader for oc_mt6789.ko.
-#
-
+# Boot loader for overclock_mt6789.ko.
 MODDIR=${0%/*}
-KO="$MODDIR/oc_mt6789.ko"
-CONFIG="$MODDIR/config/config.prop"
+KO="$MODDIR/overclock_mt6789.ko"
 DEVICE_PROFILE="$MODDIR/config/device_profile.prop"
 EXTRA_CRCS="$MODDIR/config/extra_crcs.map"
 if [ ! -f "$MODDIR/scripts/oc_lib.sh" ]; then
@@ -15,31 +12,28 @@ fi
 . "$MODDIR/scripts/oc_lib.sh"
 oc_state_init
 KOPATCH="$OC_KOPATCH"
-LOG="$OC_STATE_DIR/load.log"
 COUNT="$OC_STATE_DIR/boot_attempts"
 FLASHED_FILE="$OC_STATE_DIR/flashed_kernel"
 
 log() {
-    echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG" 2>/dev/null
+    echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$OC_LOG" 2>/dev/null
 }
 oc_say() { log "$*"; }
 
 oc_load_profile "$DEVICE_PROFILE" || exit 0
 
-
 PENDING="$OC_STATE_DIR/apply_pending"
 apply_profile() {
     if [ -f "$MODDIR/scripts/apply_oc.sh" ]; then
-        if grep -q '^AUTO_APPLY=1' "$CONFIG" 2>/dev/null; then
+        if grep -q '^AUTO_APPLY=1' "$OC_CONFIG" 2>/dev/null; then
             date '+%s' > "$PENDING" 2>/dev/null
             sync
             ( sleep 180; rm -f "$PENDING" ) >/dev/null 2>&1 &
         fi
-        sh "$MODDIR/scripts/apply_oc.sh" >> "$LOG" 2>&1
+        sh "$MODDIR/scripts/apply_oc.sh" >> "$OC_LOG" 2>&1
         log "apply_oc.sh exit status $?"
     fi
 }
-
 
 [ -f "$MODDIR/disable" ] && { log "disabled flag present"; exit 0; }
 if [ -f "$MODDIR/remove" ]; then
@@ -60,7 +54,7 @@ fi
 CURRENT_KERNEL="$(uname -r)"
 if [ -f "$PENDING" ]; then
     log "previous boot did not stay up 180 s after its automatic apply; AUTO_APPLY set to 0"
-    sed -i 's/^AUTO_APPLY=.*/AUTO_APPLY=0/' "$CONFIG" 2>/dev/null
+    sed -i 's/^AUTO_APPLY=.*/AUTO_APPLY=0/' "$OC_CONFIG" 2>/dev/null
     rm -f "$PENDING"
 fi
 
@@ -106,7 +100,7 @@ repatch_module() {
         --vermagic "$CURRENT_KERNEL" \
         --output "$KO.tmp" \
         --strict \
-        --prune-missing >> "$LOG" 2>&1
+        --prune-missing >> "$OC_LOG" 2>&1
     rc=$?
 
     if [ "$rc" -eq 0 ] && [ -s "$KO.tmp" ]; then
@@ -166,9 +160,9 @@ insmod "$KO"
 rc=$?
 loader="insmod"
 
-if [ "$rc" -ne 0 ] && [ -x /data/adb/ksu/bin/ksud ]; then
+if [ "$rc" -ne 0 ] && command -v ksud >/dev/null 2>&1; then
     log "insmod failed rc=$rc; trying ksud insmod"
-    /data/adb/ksu/bin/ksud insmod "$KO"
+    ksud insmod "$KO"
     rc=$?
     loader="ksud insmod"
 fi

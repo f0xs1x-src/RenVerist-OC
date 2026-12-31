@@ -4,9 +4,6 @@ ARCH      := arm64
 
 obj-m := overclock_mt6789.o
 
-# Build id = version + hash of the module source. It ends up in the .ko as
-# MODULE_VERSION (/sys/module/overclock_mt6789/version) and in ksu_module/build_id,
-# so the installer can tell an old build from a new one.
 SRC_DIR     := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 OC_VERSION  := 1.0.0
 OC_BUILD_ID ?= $(OC_VERSION)-$(shell sha256sum $(SRC_DIR)overclock_mt6789.c 2>/dev/null | cut -c1-8)
@@ -27,7 +24,6 @@ CLANG_TRIPLE  := aarch64-linux-gnu-
 CROSS_COMPILE := aarch64-linux-gnu-
 LLVM          := 1
 
-# kbuild honours ccflags-y for out-of-tree modules on 6.x (EXTRA_CFLAGS is deprecated)
 ccflags-y := \
   --target=aarch64-linux-gnu \
   -fno-sanitize=shadow-call-stack \
@@ -66,9 +62,6 @@ all:
 		echo "WARNING: llvm-strip not found at $(CLANG_PATH) - shipping unstripped .ko."; \
 	fi
 
-# Helper target only; keep it after 'all' so a bare `make` builds the module.
-# Do NOT set .DEFAULT_GOAL here: kbuild includes this Makefile in recursive
-# sub-makes, and overriding their default goal makes the build recurse forever.
 print-build-id:
 	@echo $(OC_BUILD_ID)
 
@@ -80,7 +73,7 @@ install:
 	adb push overclock_mt6789.ko /data/local/tmp/
 	adb shell su -c "insmod /data/local/tmp/overclock_mt6789.ko"
 	@sleep 1
-	adb shell su -c "dmesg | grep oc_mt6789 | tail -20"
+	adb shell su -c "dmesg | grep overclock_mt6789 | tail -20"
 
 uninstall:
 	adb shell su -c "rmmod overclock_mt6789 && echo OK"
