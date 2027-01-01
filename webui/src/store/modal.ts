@@ -7,6 +7,7 @@ export interface ModalAction {
 
 export interface ModalOptions {
   confirm?: ModalAction;
+  cancelLabel?: string;
   countdown?: number;
 }
 
@@ -15,6 +16,7 @@ interface ModalState {
   title: string;
   body: string;
   confirm: ModalAction | null;
+  cancelLabel: string;
   countdown: number;
   readyAt: number;
 }
@@ -24,6 +26,7 @@ export const modalStore = createStore<ModalState>({
   title: "Title",
   body: "Body",
   confirm: null,
+  cancelLabel: "Cancel",
   countdown: 0,
   readyAt: 0,
 });
@@ -35,11 +38,12 @@ export function openModal(title: string, body: string, options?: ModalOptions): 
     title,
     body,
     confirm: options?.confirm ?? null,
+    cancelLabel: options?.cancelLabel ?? "Cancel",
     countdown,
     readyAt: countdown > 0 ? Date.now() + countdown * 1000 : 0,
   });
 }
 
 export function closeModal(): void {
-  modalStore.set({ open: false, confirm: null, countdown: 0, readyAt: 0 });
+  modalStore.set({ open: false, confirm: null, cancelLabel: "Cancel", countdown: 0, readyAt: 0 });
 }

@@ -5,6 +5,11 @@ export const MODULES_ROOT = "/data/adb/modules";
 export const PARAMS_PATH = "/sys/module/overclock_mt6789/parameters";
 export const TAB_ORDER = ["tab-status", "tab-oc", "tab-settings"] as const;
 
+export const LINKS = {
+  docs: "https://github.com/f0xs1x-src/RenVerist-OC/blob/main/docs/README.md",
+  repo: "https://github.com/f0xs1x-src/RenVerist-OC",
+} as const;
+
 export const GPU_MIN_KHZ = 1000000;
 export const GPU_BASE_MAX_KHZ = 1600000;
 export const GPU_MAX_KHZ = 1700000;

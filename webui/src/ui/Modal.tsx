@@ -38,7 +38,7 @@ export function Modal() {
         {confirm ? (
           <div class="modal-actions">
             <button type="button" class="btn ghost" id="modalCancel" onClick={closeModal}>
-              Cancel
+              {modal.cancelLabel}
             </button>
             <button
               type="button"

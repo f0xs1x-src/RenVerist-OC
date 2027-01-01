@@ -1,9 +1,11 @@
-import { ACCENTS } from "../config/constants";
+import { ACCENTS, LINKS } from "../config/constants";
 import { useStore } from "../hooks/useStore";
+import { openExternal } from "../services/external";
 import { advancedStore, setAdvancedPresets } from "../store/advanced";
 import { clampToBasicPresets, deviceStore } from "../store/device";
 import { openModal } from "../store/modal";
 import { applyAccent, applyTheme, themeStore } from "../store/theme";
+import { showToast } from "../store/toast";
 
 export function SettingsTab() {
   const device = useStore(deviceStore);
@@ -36,21 +38,29 @@ export function SettingsTab() {
     );
   };
 
+  const openLink = async (url: string) => {
+    const ok = await openExternal(url);
+    if (!ok) showToast("Could not open link", "warn");
+  };
+
   const openDocs = () => {
-    openModal(
-      "Documentation",
-      "GPU voltage is set automatically from your chip's factory trim. " +
-        "Little-core voltage is derived and written once per clock step.\n\n" +
-        "A clock is saved only after it applies successfully. With advanced presets off, " +
-        "boot apply falls back to safe clocks if the saved profile uses an advanced one."
-    );
+    void openLink(LINKS.docs);
   };
 
   const openAbout = () => {
     const infoVer = device.ready ? "v" + device.version : "-";
     openModal(
       "About RenVerist",
-      `RenVerist ${infoVer}\nGPU and CPU clock control for MediaTek MT6789, via KernelSU.`
+      `RenVerist ${infoVer}\nGPU and CPU clock control for MediaTek MT6789, via KernelSU.`,
+      {
+        confirm: {
+          label: "Open GitHub",
+          onClick: () => {
+            void openLink(LINKS.repo);
+          },
+        },
+        cancelLabel: "Close",
+      }
     );
   };
 
@@ -148,7 +158,7 @@ export function SettingsTab() {
             </div>
             <div class="menu-text">
               <b>Documentation</b>
-              <span>Usage guide & safe OC limits</span>
+              <span>Open the docs on GitHub</span>
             </div>
           </button>
 
@@ -159,8 +169,8 @@ export function SettingsTab() {
               </svg>
             </div>
             <div class="menu-text">
-              <b>About</b>
-              <span>About the RenVerist module</span>
+              <b>Module Info</b>
+              <span>Version, source & project links</span>
             </div>
           </button>
 
