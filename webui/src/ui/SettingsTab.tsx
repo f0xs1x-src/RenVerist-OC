@@ -5,7 +5,7 @@ import { openExternal } from "../services/external";
 import { advancedStore, setAdvancedPresets } from "../store/advanced";
 import { clampToBasicPresets, deviceStore } from "../store/device";
 import { openModal } from "../store/modal";
-import { openPicker } from "../store/picker";
+import { openPicker, pickerStore } from "../store/picker";
 import { applyAccent, applyTheme, themeStore } from "../store/theme";
 import { showToast } from "../store/toast";
 
@@ -15,6 +15,7 @@ export function SettingsTab() {
   const advanced = useStore(advancedStore);
   const { theme, accent } = useStore(themeStore);
   const { lang } = useStore(languageStore);
+  const { kind } = useStore(pickerStore);
   const langName = LANGUAGES.find((item) => item.code === lang)?.nativeName || "English";
 
   const toggleAdvancedPresets = () => {
@@ -131,6 +132,23 @@ export function SettingsTab() {
         </div>
       </div>
 
+      <div class="card">
+        <div class="menu-list">
+          <button
+            type="button"
+            class={"menu-item language-item" + (kind === "language" ? " open" : "")}
+            id="btnLanguage"
+            onClick={openLanguage}
+          >
+            <div class="menu-text">
+              <b>{t("settings.languageTitle")}</b>
+              <span>{langName}</span>
+            </div>
+            <svg class="menu-arrow" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" /></svg>
+          </button>
+        </div>
+      </div>
+
       <div class="card advanced-card">
         <div class="switch-row advanced-switch">
           <div class="advanced-copy">
@@ -151,18 +169,6 @@ export function SettingsTab() {
       <div class="card">
         <div class="chead"><h2>{t("settings.more")}</h2></div>
         <div class="menu-list">
-          <button type="button" class="menu-item" id="btnLanguage" onClick={openLanguage}>
-            <div class="menu-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
-              </svg>
-            </div>
-            <div class="menu-text">
-              <b>{t("settings.languageTitle")}</b>
-              <span>{langName}</span>
-            </div>
-          </button>
-
           <button type="button" class="menu-item" id="btnDocs" onClick={openDocs}>
             <div class="menu-icon">
               <svg width="20" height="20" viewBox="0 0 24 24">
