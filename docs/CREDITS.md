@@ -2,7 +2,7 @@
 
 # Credits
 
-This is the Samsung MT6789 port of the `overclock_mt6789` KernelSU module, shared under GPL-2.0 (see [`LICENSE`](LICENSE)). Big thanks to everyone below.
+This is the Samsung MT6789 port of the `overclock_mt6789` KernelSU module, shared under GPL-2.0 (see [`LICENSE`](../LICENSE)). Big thanks to everyone below.
 
 ## Authors
 
@@ -45,4 +45,4 @@ Here's the notice from the upstream repo:
 > KernelSU / KernelSU-Next / ReSukiSU, SUSFS, vendor MediaTek modules) retain
 > their own upstream licenses — see each project's own repository for details.
 
-This repo ships the full GPL-2.0 text in [`LICENSE`](LICENSE), not just the notice above.
+This repo ships the full GPL-2.0 text in [`LICENSE`](../LICENSE), not just the notice above.
