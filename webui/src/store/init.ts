@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { runShell } from "../services/bridge";
 import { resolveModDir } from "../services/device";
 import { paths } from "../services/paths";
@@ -12,7 +13,7 @@ export async function initApp(): Promise<void> {
     const check = await runShell(`test -f '${paths.applyScript}' && echo found`);
     if (!check.o.includes("found")) {
       live = false;
-      showToast("Module folder not found: " + paths.modDir, "warn");
+      showToast(t("toast.moduleNotFound", { path: paths.modDir }), "warn");
     }
   }
   deviceStore.set({ live });

@@ -1,4 +1,5 @@
 import { GPU_MAX_KHZ, OC_CLOCK_TABLE, PRESETS } from "../config/constants";
+import { t } from "../i18n";
 import type { ConfigMap, OcClockDomain, OcClockStatus, PickerKind } from "../types";
 
 export function getParam(name: string, text: string): string | null {
@@ -26,21 +27,28 @@ export function fmtMv(raw: number | string): string {
 }
 
 export function fmtGpu(res: string | undefined): string {
-  if (!res) return "no result yet";
+  if (!res) return t("oc.noResult");
   if (res.startsWith("OK")) {
     const match = res.match(/freq=(\d+).*volt=(\d+).*vsram=(\d+)/);
     if (match) {
-      return `${(+match[1] / 1000).toFixed(0)} MHz · ${(+match[2] / 100).toFixed(2)} mV · vsram ${(+match[3] / 100).toFixed(2)} mV`;
+      return t("oc.gpuResult", {
+        mhz: (+match[1] / 1000).toFixed(0),
+        volt: (+match[2] / 100).toFixed(2),
+        vsram: (+match[3] / 100).toFixed(2),
+      });
     }
   }
   return res;
 }
 
 export function fmtCpu(res: string | undefined): string {
-  if (!res) return "no result yet";
+  if (!res) return t("oc.noResult");
   const match = res.match(/little=(-?\d+)\S*\s+big=(-?\d+)/);
   if (res.startsWith("OK") && match) {
-    return `little ${formatShortGHz(+match[1])} GHz · big ${formatShortGHz(+match[2])} GHz`;
+    return t("oc.cpuResult", {
+      little: formatShortGHz(+match[1]),
+      big: formatShortGHz(+match[2]),
+    });
   }
   return res;
 }
@@ -66,7 +74,7 @@ export function gpuPresetLabel(khz: number): string {
   const numeric = Number(khz);
   return Number.isFinite(numeric) && numeric > 0
     ? `${(Math.floor(numeric / 100000) / 10).toFixed(1)} GHz`
-    : "Custom target";
+    : t("oc.customTarget");
 }
 
 export function cpuPresetLabel(kind: Exclude<PickerKind, "gpu">, khz: number): string {

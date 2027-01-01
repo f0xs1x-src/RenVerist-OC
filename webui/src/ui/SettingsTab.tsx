@@ -1,16 +1,21 @@
 import { ACCENTS, LINKS } from "../config/constants";
 import { useStore } from "../hooks/useStore";
+import { docsUrl, LANGUAGES, languageStore, t, useI18n, type TranslationKey } from "../i18n";
 import { openExternal } from "../services/external";
 import { advancedStore, setAdvancedPresets } from "../store/advanced";
 import { clampToBasicPresets, deviceStore } from "../store/device";
 import { openModal } from "../store/modal";
+import { openPicker } from "../store/picker";
 import { applyAccent, applyTheme, themeStore } from "../store/theme";
 import { showToast } from "../store/toast";
 
 export function SettingsTab() {
+  useI18n();
   const device = useStore(deviceStore);
   const advanced = useStore(advancedStore);
   const { theme, accent } = useStore(themeStore);
+  const { lang } = useStore(languageStore);
+  const langName = LANGUAGES.find((item) => item.code === lang)?.nativeName || "English";
 
   const toggleAdvancedPresets = () => {
     if (advanced.enabled) {
@@ -18,63 +23,59 @@ export function SettingsTab() {
       void clampToBasicPresets();
       return;
     }
-    openModal(
-      "Enable advanced presets",
-      "Adds clocks outside the standard range:\n" +
-        "• GPU 1.65 and 1.7 GHz\n" +
-        "• Little cores 2.7 and 2.8 GHz\n" +
-        "• Big cores 2.55 GHz\n" +
-        "• Manual GPU limit raised to 1700 MHz\n\n" +
-        "These can cause crashes, reboots or hardware damage. " +
-        "Use at your own risk.\n\n" +
-        "OK unlocks after 10 seconds.",
-      {
-        countdown: 10,
-        confirm: {
-          label: "OK",
-          onClick: () => setAdvancedPresets(true),
-        },
-      }
-    );
+    openModal(t("modal.advancedTitle"), t("modal.advancedBody"), {
+      countdown: 10,
+      confirm: {
+        label: t("modal.ok"),
+        onClick: () => setAdvancedPresets(true),
+      },
+      cancelLabel: t("modal.cancel"),
+    });
   };
 
   const openLink = async (url: string) => {
     const ok = await openExternal(url);
-    if (!ok) showToast("Could not open link", "warn");
+    if (!ok) showToast(t("toast.linkFailed"), "warn");
   };
 
   const openDocs = () => {
-    void openLink(LINKS.docs);
+    void openLink(docsUrl());
   };
 
   const openAbout = () => {
     const infoVer = device.ready ? "v" + device.version : "-";
     openModal(
-      "About RenVerist",
-      `RenVerist ${infoVer}\nGPU and CPU clock control for MediaTek MT6789, via KernelSU.`,
+      t("modal.aboutTitle"),
+      t("modal.aboutBody", { version: infoVer }),
       {
         confirm: {
-          label: "Open GitHub",
+          label: t("modal.openGithub"),
           onClick: () => {
             void openLink(LINKS.repo);
           },
         },
-        cancelLabel: "Close",
+        cancelLabel: t("modal.close"),
       }
     );
   };
 
   const openCoffee = () => {
-    openModal("Support the project", "Thank you for using RenVerist.");
+    openModal(t("modal.supportTitle"), t("modal.supportBody"), {
+      cancelLabel: t("modal.close"),
+    });
   };
+
+  const openLanguage = () => openPicker("language");
 
   return (
     <>
       <div class="card">
-        <div class="chead"><h2>Theme</h2></div>
-        <div class="theme-cards" id="themeGroup" role="radiogroup" aria-label="Theme">
+        <div class="chead"><h2>{t("settings.theme")}</h2></div>
+        <div class="theme-cards" id="themeGroup" role="radiogroup" aria-label={t("settings.theme")}>
           {(["light", "system", "dark"] as const).map((item) => {
             const active = theme === item;
+            const key: TranslationKey =
+              item === "system" ? "theme.auto" : item === "light" ? "theme.light" : "theme.dark";
             return (
               <button
                 type="button"
@@ -88,7 +89,7 @@ export function SettingsTab() {
                 }}
               >
                 <span class="theme-thumb" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span>{item === "system" ? "Auto" : item === "light" ? "Light" : "Dark"}</span>
+                <span>{t(key)}</span>
                 <span class="theme-radio" aria-hidden="true"></span>
               </button>
             );
@@ -97,7 +98,7 @@ export function SettingsTab() {
       </div>
 
       <div class="card">
-        <div class="chead"><h2>Accent Color</h2></div>
+        <div class="chead"><h2>{t("settings.accentColor")}</h2></div>
         <div class="swatches" id="accentGroup">
           {ACCENTS.map((item) => {
             const active = accent === item.id;
@@ -107,7 +108,7 @@ export function SettingsTab() {
                 class={"swatch" + (active ? " active" : "")}
                 data-accent={item.id}
                 style={{ background: item.color }}
-                aria-label={item.label}
+                aria-label={t(`accent.${item.id}` as TranslationKey)}
                 aria-pressed={active ? "true" : "false"}
                 onClick={() => {
                   if (accent === item.id) return;
@@ -133,8 +134,8 @@ export function SettingsTab() {
       <div class="card advanced-card">
         <div class="switch-row advanced-switch">
           <div class="advanced-copy">
-            <span class="advanced-title">Advanced menu preset</span>
-            <small>Extra OC presets and higher manual GPU limits</small>
+            <span class="advanced-title">{t("settings.advancedTitle")}</span>
+            <small>{t("settings.advancedSub")}</small>
           </div>
           <button
             type="button"
@@ -148,8 +149,20 @@ export function SettingsTab() {
       </div>
 
       <div class="card">
-        <div class="chead"><h2>More</h2></div>
+        <div class="chead"><h2>{t("settings.more")}</h2></div>
         <div class="menu-list">
+          <button type="button" class="menu-item" id="btnLanguage" onClick={openLanguage}>
+            <div class="menu-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z" />
+              </svg>
+            </div>
+            <div class="menu-text">
+              <b>{t("settings.languageTitle")}</b>
+              <span>{langName}</span>
+            </div>
+          </button>
+
           <button type="button" class="menu-item" id="btnDocs" onClick={openDocs}>
             <div class="menu-icon">
               <svg width="20" height="20" viewBox="0 0 24 24">
@@ -157,8 +170,8 @@ export function SettingsTab() {
               </svg>
             </div>
             <div class="menu-text">
-              <b>Documentation</b>
-              <span>Open the docs on GitHub</span>
+              <b>{t("settings.docsTitle")}</b>
+              <span>{t("settings.docsSub")}</span>
             </div>
           </button>
 
@@ -169,8 +182,8 @@ export function SettingsTab() {
               </svg>
             </div>
             <div class="menu-text">
-              <b>Module Info</b>
-              <span>Version, source & project links</span>
+              <b>{t("settings.moduleInfoTitle")}</b>
+              <span>{t("settings.moduleInfoSub")}</span>
             </div>
           </button>
 
@@ -181,8 +194,8 @@ export function SettingsTab() {
               </svg>
             </div>
             <div class="menu-text">
-              <b>Buy Me a Coffee</b>
-              <span>Support the development of this module</span>
+              <b>{t("settings.coffeeTitle")}</b>
+              <span>{t("settings.coffeeSub")}</span>
             </div>
           </button>
         </div>

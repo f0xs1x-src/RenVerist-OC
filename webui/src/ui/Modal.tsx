@@ -1,8 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "../hooks/useStore";
+import { useI18n } from "../i18n";
 import { closeModal, modalStore } from "../store/modal";
 
 export function Modal() {
+  const t = useI18n();
   const modal = useStore(modalStore);
   const [now, setNow] = useState(Date.now());
 
@@ -38,7 +40,7 @@ export function Modal() {
         {confirm ? (
           <div class="modal-actions">
             <button type="button" class="btn ghost" id="modalCancel" onClick={closeModal}>
-              {modal.cancelLabel}
+              {modal.cancelLabel || t("modal.cancel")}
             </button>
             <button
               type="button"
@@ -52,7 +54,7 @@ export function Modal() {
           </div>
         ) : (
           <button type="button" class="btn primary" id="modalClose" onClick={closeModal}>
-            Close
+            {t("modal.close")}
           </button>
         )}
       </div>

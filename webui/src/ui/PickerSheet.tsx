@@ -1,10 +1,18 @@
 import { useEffect, useRef } from "preact/hooks";
 import { PRESETS } from "../config/constants";
 import { useStore } from "../hooks/useStore";
+import {
+  LANGUAGES,
+  languageStore,
+  setLanguage,
+  t,
+  useI18n,
+  type TranslationKey,
+} from "../i18n";
 import { advancedStore } from "../store/advanced";
 import { deviceStore, selectCpuPreset, selectGpuPreset } from "../store/device";
 import { closePicker, pickerStore } from "../store/picker";
-import type { PickerKind, PresetOption } from "../types";
+import type { PresetOption, SheetKind } from "../types";
 import { gkKhzFromInput } from "../utils/format";
 
 interface SheetDrag {
@@ -16,17 +24,19 @@ interface SheetDrag {
 }
 
 export function PickerSheet() {
+  useI18n();
   const { kind } = useStore(pickerStore);
   const device = useStore(deviceStore);
   const advanced = useStore(advancedStore);
+  const { lang } = useStore(languageStore);
   const sheetBgRef = useRef<HTMLDivElement>(null);
   const sheetElRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<SheetDrag | null>(null);
   const draggedRef = useRef(false);
   const openRef = useRef(false);
-  const snapshotRef = useRef<{ kind: PickerKind; curVal: number } | null>(null);
-  const prevKindRef = useRef<PickerKind | null>(null);
+  const snapshotRef = useRef<{ kind: SheetKind; curVal: number } | null>(null);
+  const prevKindRef = useRef<SheetKind | null>(null);
 
   const isOpen = kind !== null;
   openRef.current = isOpen;
@@ -39,27 +49,35 @@ export function PickerSheet() {
           : 1100000
         : kind === "little"
           ? device.littleKhz
-          : device.bigKhz;
+          : kind === "big"
+            ? device.bigKhz
+            : 0;
     snapshotRef.current = { kind, curVal };
   }
   prevKindRef.current = kind;
 
   const snapshot = snapshotRef.current;
-  const options: PresetOption[] = snapshot
-    ? PRESETS[snapshot.kind].filter((opt) => advanced.enabled || !opt.advanced)
-    : [];
+  const isLang = snapshot ? snapshot.kind === "language" : false;
+  const presetOptions: PresetOption[] =
+    snapshot && snapshot.kind !== "language"
+      ? PRESETS[snapshot.kind].filter((opt) => advanced.enabled || !opt.advanced)
+      : [];
   const isGpu = snapshot ? snapshot.kind === "gpu" : false;
-  const optClass = isGpu ? "gpu-opt" : "cpu-opt";
-  const titleText = snapshot
-    ? snapshot.kind === "gpu"
-      ? "GPU Validated Presets"
+  const optClass = isLang ? "lang-opt" : isGpu ? "gpu-opt" : "cpu-opt";
+  const titleText = !snapshot
+    ? t("picker.freqTitle")
+    : snapshot.kind === "gpu"
+      ? t("picker.gpuTitle")
       : snapshot.kind === "little"
-        ? "CPU Little Cluster"
-        : "CPU Big Cluster"
-    : "Select Frequency";
-  const dotStyle = snapshot
-    ? { background: snapshot.kind === "gpu" ? "var(--pri)" : "var(--cpu)" }
-    : undefined;
+        ? t("picker.littleTitle")
+        : snapshot.kind === "big"
+          ? t("picker.bigTitle")
+          : t("picker.languageTitle");
+  let dotColor: string | undefined;
+  if (snapshot) {
+    dotColor = snapshot.kind === "little" || snapshot.kind === "big" ? "var(--cpu)" : "var(--pri)";
+  }
+  const dotStyle = dotColor ? { background: dotColor } : undefined;
 
   useEffect(() => {
     const sheetBg = sheetBgRef.current;
@@ -207,7 +225,7 @@ export function PickerSheet() {
   };
 
   const handleSelect = async (opt: PresetOption) => {
-    if (!snapshot) return;
+    if (!snapshot || snapshot.kind === "language") return;
     const selectedKind = snapshot.kind;
     closePicker();
     if (selectedKind === "gpu") {
@@ -215,6 +233,11 @@ export function PickerSheet() {
     } else {
       selectCpuPreset(selectedKind, opt.val, opt.label);
     }
+  };
+
+  const handleLanguage = (code: typeof LANGUAGES[number]["code"]) => {
+    setLanguage(code);
+    closePicker();
   };
 
   return (
@@ -233,40 +256,65 @@ export function PickerSheet() {
           <span>{titleText}</span>
         </h3>
         <div class="sheet-list" id="sheetList" ref={listRef}>
-          {options.map((opt) => (
-            <button
-              key={opt.val}
-              type="button"
-              class={
-                `sheet-opt ${optClass}` +
-                (snapshot && opt.val === snapshot.curVal ? " selected" : "")
-              }
-              onClick={() => { void handleSelect(opt); }}
-            >
-              <div>
-                <span class="sheet-opt-main">{opt.label}</span>
-                {opt.tags
-                  ? opt.tags.map((tag) => (
-                      <span class="sheet-opt-tag" key={tag}>{tag}</span>
-                    ))
-                  : opt.tag
-                    ? <span class="sheet-opt-tag">{opt.tag}</span>
-                    : null}
-              </div>
-              <span class="sheet-check">
-                <svg width="14" height="14" viewBox="0 0 24 24">
-                  <path
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="3.2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M5.5 12.5l4.2 4.2 8.8-9.2"
-                  />
-                </svg>
-              </span>
-            </button>
-          ))}
+          {isLang
+            ? LANGUAGES.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  class={`sheet-opt lang-opt` + (item.code === lang ? " selected" : "")}
+                  onClick={() => handleLanguage(item.code)}
+                >
+                  <div>
+                    <span class="sheet-opt-main">{item.nativeName}</span>
+                  </div>
+                  <span class="sheet-check">
+                    <svg width="14" height="14" viewBox="0 0 24 24">
+                      <path
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="3.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M5.5 12.5l4.2 4.2 8.8-9.2"
+                      />
+                    </svg>
+                  </span>
+                </button>
+              ))
+            : presetOptions.map((opt) => (
+                <button
+                  key={opt.val}
+                  type="button"
+                  class={
+                    `sheet-opt ${optClass}` +
+                    (snapshot && opt.val === snapshot.curVal ? " selected" : "")
+                  }
+                  onClick={() => { void handleSelect(opt); }}
+                >
+                  <div>
+                    <span class="sheet-opt-main">{opt.label}</span>
+                    {opt.tags
+                      ? opt.tags.map((tag) => (
+                          <span class="sheet-opt-tag" key={tag}>{t(("tag." + tag) as TranslationKey)}</span>
+                        ))
+                      : opt.tag
+                        ? <span class="sheet-opt-tag">{t(("tag." + opt.tag) as TranslationKey)}</span>
+                        : null}
+                  </div>
+                  <span class="sheet-check">
+                    <svg width="14" height="14" viewBox="0 0 24 24">
+                      <path
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="3.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M5.5 12.5l4.2 4.2 8.8-9.2"
+                      />
+                    </svg>
+                  </span>
+                </button>
+              ))}
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { PARAMS_PATH } from "../config/constants";
+import { t } from "../i18n";
 import type { GpuAutoResult, ShellResult } from "../types";
 import { fmtMv } from "../utils/format";
 import { runShell } from "./bridge";
@@ -14,7 +15,7 @@ export async function runApplyJob(kind: "gpu" | "cpu", timeout = 90000): Promise
     5000
   );
   if (start.e !== 0 || !start.o.includes("STARTED")) {
-    throw new Error("Could not start background OC process");
+    throw new Error(t("toast.ocStartFailed"));
   }
   const started = Date.now();
   while (Date.now() - started < timeout) {
@@ -31,9 +32,9 @@ export async function runApplyJob(kind: "gpu" | "cpu", timeout = 90000): Promise
       const errLine = (parts[1] || "").trim();
       return { e, o: e !== 0 && errLine ? errLine : (parts[0] || "").trim() };
     }
-    if (check.e !== 0) throw new Error("Lost connection while checking OC progress");
+    if (check.e !== 0) throw new Error(t("toast.ocLost"));
   }
-  throw new Error("OC process is still running; check status before applying again");
+  throw new Error(t("toast.ocStillRunning"));
 }
 
 export function restoreOc(kind: "gpu" | "cpu"): Promise<ShellResult> {
@@ -52,8 +53,11 @@ export async function gpuAutoVolt(khz: number): Promise<GpuAutoResult> {
   const metrics = explain && explain.match(/avs_margin=(-?\d+) base_1\.1GHz=(\d+) step_per_100MHz=(\d+)/);
   const source = explain && explain.match(/source=([a-z]+)/);
   const info = metrics
-    ? `AVS margin ${fmtMv(metrics[1])} mV · base ${fmtMv(metrics[2])} mV · step ${fmtMv(metrics[3])} mV/100 MHz` +
-      (source ? ` · ${source[1]} table` : "")
+    ? t("oc.autoVoltInfo", {
+        margin: fmtMv(metrics[1]),
+        base: fmtMv(metrics[2]),
+        step: fmtMv(metrics[3]),
+      }) + (source ? t("oc.autoVoltSource", { source: source[1] }) : "")
     : lines.find((line) => line.startsWith("ERR")) || "";
   return {
     volt: Number.isFinite(v) && v >= 50000 && v <= 115000 ? v : null,

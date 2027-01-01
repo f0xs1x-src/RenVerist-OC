@@ -1,4 +1,5 @@
-import type { AccentId, OcClockStatus, PickerKind, PresetOption, StatusDisplay, ThemeMode } from "../types";
+import type { TranslationKey } from "../i18n";
+import type { AccentId, OcClockStatus, PickerKind, PresetOption, ThemeMode } from "../types";
 
 export const MODULE_ID = "renverist-oc";
 export const MODULES_ROOT = "/data/adb/modules";
@@ -6,7 +7,6 @@ export const PARAMS_PATH = "/sys/module/overclock_mt6789/parameters";
 export const TAB_ORDER = ["tab-status", "tab-oc", "tab-settings"] as const;
 
 export const LINKS = {
-  docs: "https://github.com/f0xs1x-src/RenVerist-OC/blob/main/docs/README.md",
   repo: "https://github.com/f0xs1x-src/RenVerist-OC",
 } as const;
 
@@ -35,18 +35,18 @@ export const OC_CLOCK_TABLE = {
 } as const;
 
 export const OC_STATUS = {
-  stock: { text: "Not overclocked", className: "pill" },
-  stockPreset: { text: "Stock preset", className: "pill" },
-  failed: { text: "Failed", className: "pill fail" },
-  success: { text: "Success", className: "pill on" },
-} as const satisfies Record<OcClockStatus, StatusDisplay>;
+  stock: { key: "oc.status.stock", className: "pill" },
+  stockPreset: { key: "oc.status.stockPreset", className: "pill" },
+  failed: { key: "oc.status.failed", className: "pill fail" },
+  success: { key: "oc.status.success", className: "pill on" },
+} as const satisfies Record<OcClockStatus, { key: TranslationKey; className: string }>;
 
-export const ACCENTS: { id: AccentId; color: string; label: string }[] = [
-  { id: "teal", color: "#2A9D8F", label: "Teal" },
-  { id: "blue", color: "#3B82F6", label: "Blue" },
-  { id: "purple", color: "#8B5CF6", label: "Purple" },
-  { id: "amber", color: "#E09132", label: "Amber" },
-  { id: "rose", color: "#E11D48", label: "Rose" },
+export const ACCENTS: { id: AccentId; color: string }[] = [
+  { id: "teal", color: "#2A9D8F" },
+  { id: "blue", color: "#3B82F6" },
+  { id: "purple", color: "#8B5CF6" },
+  { id: "amber", color: "#E09132" },
+  { id: "rose", color: "#E11D48" },
 ];
 
 export const PRESETS: Record<PickerKind, PresetOption[]> = {

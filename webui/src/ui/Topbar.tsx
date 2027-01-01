@@ -1,15 +1,17 @@
 import { useStore } from "../hooks/useStore";
+import { useI18n } from "../i18n";
 import { navStore, togglePower } from "../store/nav";
 import { deviceStore } from "../store/device";
 
 export function Topbar() {
+  const t = useI18n();
   const state = useStore(deviceStore);
   const { powerOpen } = useStore(navStore);
   const devline = !state.ready
-    ? "MT6789 · loading."
+    ? t("topbar.loading")
     : state.loaded
-      ? "MT6789 · module loaded"
-      : "MT6789 · module not loaded";
+      ? t("topbar.loaded")
+      : t("topbar.notLoaded");
 
   return (
     <header class="topbar">
@@ -20,8 +22,8 @@ export function Topbar() {
       <button
         class="icon-btn"
         id="reboot"
-        aria-label="Power menu"
-        title="Power menu"
+        aria-label={t("topbar.powerMenu")}
+        title={t("topbar.powerMenu")}
         aria-haspopup="menu"
         aria-expanded={powerOpen ? "true" : "false"}
         onClick={togglePower}

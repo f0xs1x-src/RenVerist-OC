@@ -1,4 +1,5 @@
 import { GPU_BASE_MAX_KHZ, GPU_MAX_KHZ, GPU_MIN_KHZ, PRESETS } from "../config/constants";
+import { t } from "../i18n";
 import { readModuleInfo, revertConfig, writeConfig } from "../services/device";
 import { gpuAutoVolt, restoreOc, runApplyJob } from "../services/oc";
 import type { BusyKind, ConfigMap, ParamState, PickerKind } from "../types";
@@ -126,7 +127,7 @@ export async function refreshGpuVolt(): Promise<void> {
     gpuRaw: Math.max(+cfg.GPU_TARGET_VOLT || 0, wc),
   });
   showToast(
-    "Auto voltage failed" + (lastGpuInfo ? ": " + lastGpuInfo : "") + " - showing worst-case value",
+    t("toast.autoVoltFailed", { detail: lastGpuInfo ? ": " + lastGpuInfo : "" }),
     "warn"
   );
 }
@@ -188,18 +189,24 @@ export function commitGpuInput(raw: string): string {
 
 export async function selectGpuPreset(val: number, label: string): Promise<void> {
   if (val > gpuMaxKhz()) {
-    showToast("Enable Advanced menu preset for GPU above 1.6 GHz", "warn");
+    showToast(t("toast.advancedGpu"), "warn");
     return;
   }
   deviceStore.set({ gpuInput: String(Math.round(val / 1000)) });
-  showToast(`GPU preset ${label} selected`, "ok");
+  showToast(t("toast.presetGpuSelected", { label }), "ok");
   await refreshGpuVolt();
 }
 
 export function selectCpuPreset(kind: Exclude<PickerKind, "gpu">, val: number, label: string): void {
   if (kind === "little") deviceStore.set({ littleKhz: normalizePreset("little", val) });
   else deviceStore.set({ bigKhz: normalizePreset("big", val) });
-  showToast(`${kind === "little" ? "Little" : "Big"} set to ${label}`, "ok");
+  showToast(
+    t("toast.presetCpuSet", {
+      core: t(kind === "little" ? "oc.little" : "oc.big"),
+      label,
+    }),
+    "ok"
+  );
 }
 
 async function setBootApply(autoGpu: boolean, autoCpu: boolean): Promise<void> {
@@ -214,13 +221,13 @@ async function setBootApply(autoGpu: boolean, autoCpu: boolean): Promise<void> {
 
 export async function toggleAutoGpu(): Promise<void> {
   const { autoGpu, autoCpu } = deviceStore.get();
-  showToast(autoGpu ? "GPU auto boot disabled" : "GPU auto boot enabled", "info");
+  showToast(t(autoGpu ? "toast.gpuAutoOff" : "toast.gpuAutoOn"), "info");
   await setBootApply(!autoGpu, autoCpu);
 }
 
 export async function toggleAutoCpu(): Promise<void> {
   const { autoGpu, autoCpu } = deviceStore.get();
-  showToast(autoCpu ? "CPU auto boot disabled" : "CPU auto boot enabled", "info");
+  showToast(t(autoCpu ? "toast.cpuAutoOff" : "toast.cpuAutoOn"), "info");
   await setBootApply(autoGpu, !autoCpu);
 }
 
@@ -239,7 +246,7 @@ async function runBusy(
   try {
     await fn();
   } catch (err) {
-    showToast("Failed: " + errorText(err), "warn");
+    showToast(t("toast.failed", { error: errorText(err) }), "warn");
   } finally {
     if (kind === "gpu") deviceStore.set({ gpuBusy: null });
     else deviceStore.set({ cpuBusy: null });
@@ -248,18 +255,18 @@ async function runBusy(
 
 export async function applyGpu(): Promise<void> {
   if (!deviceStore.get().live) {
-    showToast("Root access unavailable", "warn");
+    showToast(t("toast.rootUnavailable"), "warn");
     return;
   }
-  await runBusy("gpu", "apply", "Applying GPU.", async () => {
+  await runBusy("gpu", "apply", t("toast.applyingGpu"), async () => {
     const state = deviceStore.get();
     const khz = gkKhzFromInput(state.gpuInput);
     const maxKhz = gpuMaxKhz();
     if (!khz || khz < GPU_MIN_KHZ || khz > maxKhz) {
       showToast(
         khz > maxKhz && !advancedStore.get().enabled
-          ? "Enable Advanced menu preset for GPU above 1.6 GHz"
-          : `Target must be between ${GPU_MIN_KHZ / 1000} and ${maxKhz / 1000} MHz`,
+          ? t("toast.advancedGpu")
+          : t("toast.targetRange", { min: GPU_MIN_KHZ / 1000, max: maxKhz / 1000 }),
         "warn"
       );
       return;
@@ -267,7 +274,7 @@ export async function applyGpu(): Promise<void> {
     deviceStore.set({ gpuInput: String(Math.round(khz / 1000)) });
     const result = await gpuAutoVolt(khz);
     if (!result.volt) {
-      showToast("Auto voltage unavailable", "warn");
+      showToast(t("toast.autoVoltUnavailable"), "warn");
       return;
     }
     deviceStore.set({ gpuRaw: result.volt });
@@ -286,39 +293,36 @@ export async function applyGpu(): Promise<void> {
     const response = await runApplyJob("gpu");
     if (response.e !== 0 || !response.o.startsWith("OK")) {
       await revertConfig(prev);
-      throw new Error(response.o || "GPU OC failed");
+      throw new Error(response.o || t("toast.gpuFailed"));
     }
-    showToast(response.o || "GPU OC applied", "ok");
+    showToast(response.o || t("toast.gpuApplied"), "ok");
     await loadDevice();
   });
 }
 
 export async function restoreGpu(): Promise<void> {
   if (!deviceStore.get().live) {
-    showToast("Root access unavailable", "warn");
+    showToast(t("toast.rootUnavailable"), "warn");
     return;
   }
-  await runBusy("gpu", "restore", "Restoring GPU.", async () => {
+  await runBusy("gpu", "restore", t("toast.restoringGpu"), async () => {
     const response = await restoreOc("gpu");
-    showToast(response.o.trim() || "GPU restored to stock", "ok");
+    showToast(response.o.trim() || t("toast.gpuRestored"), "ok");
     await loadDevice();
   });
 }
 
 export async function applyCpu(): Promise<void> {
   if (!deviceStore.get().live) {
-    showToast("Root access unavailable", "warn");
+    showToast(t("toast.rootUnavailable"), "warn");
     return;
   }
-  await runBusy("cpu", "apply", "Applying CPU.", async () => {
+  await runBusy("cpu", "apply", t("toast.applyingCpu"), async () => {
     const state = deviceStore.get();
     const ll = state.littleKhz || 0;
     const bb = state.bigKhz || 0;
     if (!advancedStore.get().enabled && (ll > 2600000 || bb > 2500000)) {
-      showToast(
-        "Enable Advanced menu preset for CPU above little 2.6 GHz or big 2.5 GHz",
-        "warn"
-      );
+      showToast(t("toast.advancedCpu"), "warn");
       return;
     }
     const prev = {
@@ -334,21 +338,21 @@ export async function applyCpu(): Promise<void> {
     const response = await runApplyJob("cpu");
     if (response.e !== 0 || !response.o.startsWith("OK")) {
       await revertConfig(prev);
-      throw new Error(response.o || "CPU OC failed");
+      throw new Error(response.o || t("toast.cpuFailed"));
     }
-    showToast(response.o || "CPU OC applied", "ok");
+    showToast(response.o || t("toast.cpuApplied"), "ok");
     await loadDevice();
   });
 }
 
 export async function restoreCpu(): Promise<void> {
   if (!deviceStore.get().live) {
-    showToast("Root access unavailable", "warn");
+    showToast(t("toast.rootUnavailable"), "warn");
     return;
   }
-  await runBusy("cpu", "restore", "Restoring CPU.", async () => {
+  await runBusy("cpu", "restore", t("toast.restoringCpu"), async () => {
     const response = await restoreOc("cpu");
-    showToast(response.o.trim() || "CPU restored to stock", "ok");
+    showToast(response.o.trim() || t("toast.cpuRestored"), "ok");
     await loadDevice();
   });
 }

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createStore } from "../utils/createStore";
 
 export interface ModalAction {
@@ -26,7 +27,7 @@ export const modalStore = createStore<ModalState>({
   title: "Title",
   body: "Body",
   confirm: null,
-  cancelLabel: "Cancel",
+  cancelLabel: "",
   countdown: 0,
   readyAt: 0,
 });
@@ -38,12 +39,12 @@ export function openModal(title: string, body: string, options?: ModalOptions): 
     title,
     body,
     confirm: options?.confirm ?? null,
-    cancelLabel: options?.cancelLabel ?? "Cancel",
+    cancelLabel: options?.cancelLabel ?? t("modal.cancel"),
     countdown,
     readyAt: countdown > 0 ? Date.now() + countdown * 1000 : 0,
   });
 }
 
 export function closeModal(): void {
-  modalStore.set({ open: false, confirm: null, cancelLabel: "Cancel", countdown: 0, readyAt: 0 });
+  modalStore.set({ open: false, confirm: null, cancelLabel: "", countdown: 0, readyAt: 0 });
 }

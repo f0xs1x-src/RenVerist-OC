@@ -64,6 +64,8 @@
 .sheet-opt:active { transform: scale(.99); filter: none; transition: transform .16s cubic-bezier(.2,.7,.25,1); }
 .sheet-opt.selected.gpu-opt { background: var(--pri-cnt); color: var(--on-pri-cnt); border-color: var(--pri); }
 .sheet-opt.selected.cpu-opt { background: var(--cpu-cnt); color: var(--on-cpu-cnt); border-color: var(--cpu); }
+.sheet-opt.selected.lang-opt { background: var(--pri-cnt); color: var(--on-pri-cnt); border-color: var(--pri); }
+.sheet-opt.lang-opt .sheet-opt-main { font-family: inherit; }
 .sheet-opt-main { font: 700 15px "Roboto Mono", monospace; }
 .sheet-opt-tag {
   font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
@@ -73,6 +75,7 @@
 .sheet-check { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; opacity: 0; transition: opacity .14s; }
 .sheet-opt.selected.gpu-opt .sheet-check { opacity: 1; background: var(--pri); color: var(--on-pri); }
 .sheet-opt.selected.cpu-opt .sheet-check { opacity: 1; background: var(--cpu); color: var(--on-pri); }
+.sheet-opt.selected.lang-opt .sheet-check { opacity: 1; background: var(--pri); color: var(--on-pri); }
 .modal-bg {
   position: fixed; inset: 0; z-index: 50;
   background: rgba(0,0,0,0.5);

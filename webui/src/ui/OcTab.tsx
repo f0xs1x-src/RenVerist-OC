@@ -1,5 +1,6 @@
 import { GPU_BASE_MAX_KHZ, GPU_MAX_KHZ, OC_STATUS } from "../config/constants";
 import { useStore } from "../hooks/useStore";
+import { useI18n } from "../i18n";
 import { advancedStore } from "../store/advanced";
 import {
   applyCpu,
@@ -24,15 +25,17 @@ import {
 } from "../utils/format";
 
 function BusyContent() {
+  const t = useI18n();
   return (
     <>
-      <span class="btn-label">Applying.</span>
+      <span class="btn-label">{t("oc.applying")}</span>
       <span class="btn-spinner" aria-hidden="true"></span>
     </>
   );
 }
 
 export function OcTab() {
+  const t = useI18n();
   const state = useStore(deviceStore);
   const advanced = useStore(advancedStore);
   const { kind } = useStore(pickerStore);
@@ -47,24 +50,26 @@ export function OcTab() {
   const bigLiveKhz = Number(state.params.live_cpu_big_max_khz) || 0;
   const gpuPill = ready
     ? OC_STATUS[getOcClockStatus("gpu", gpuLiveKhz, state.params.gpu_oc_result)]
-    : { text: "-", className: "pill" };
+    : { key: null, className: "pill" };
   const cpuPill = ready
     ? OC_STATUS[getOcCpuStatus(littleLiveKhz, bigLiveKhz, state.params.cpu_oc_result)]
-    : { text: "-", className: "pill" };
-  const gpuReadout = ready ? fmtGpu(state.params.gpu_oc_result) : "reading.";
-  const cpuReadout = ready ? fmtCpu(state.params.cpu_oc_result) : "reading.";
+    : { key: null, className: "pill" };
+  const gpuPillText = gpuPill.key ? t(gpuPill.key) : "-";
+  const cpuPillText = cpuPill.key ? t(cpuPill.key) : "-";
+  const gpuReadout = ready ? fmtGpu(state.params.gpu_oc_result) : t("oc.reading");
+  const cpuReadout = ready ? fmtCpu(state.params.cpu_oc_result) : t("oc.reading");
 
   return (
     <>
       <div class="card gpu">
         <div class="chead">
-          <h2><span class="dot"></span> GPU Overclock</h2>
-          <span class={gpuPill.className} id="gpuPill">{gpuPill.text}</span>
+          <h2><span class="dot"></span> {t("oc.gpuOverclock")}</h2>
+          <span class={gpuPill.className} id="gpuPill">{gpuPillText}</span>
         </div>
         <div class="readout" id="gpuReadout">{gpuReadout}</div>
 
         <div class="switch-row">
-          <span>Apply on boot</span>
+          <span>{t("oc.applyOnBoot")}</span>
           <button
             class="tg"
             id="autoGpu"
@@ -75,7 +80,7 @@ export function OcTab() {
         </div>
 
         <div class="row">
-          <label>Validated presets</label>
+          <label>{t("oc.validatedPresets")}</label>
           <button
             type="button"
             class={"picker-btn gpu-pick" + (kind === "gpu" ? " open" : "")}
@@ -89,7 +94,7 @@ export function OcTab() {
         </div>
 
         <div class="row">
-          <label for="gk">Target MHz</label>
+          <label for="gk">{t("oc.targetMhz")}</label>
           <input
             type="text"
             id="gk"
@@ -110,7 +115,7 @@ export function OcTab() {
           />
         </div>
         <div class="row">
-          <label for="gv">Voltage raw</label>
+          <label for="gv">{t("oc.voltageRaw")}</label>
           <input
             type="number"
             id="gv"
@@ -129,7 +134,7 @@ export function OcTab() {
             disabled={state.gpuBusy !== null}
             onClick={() => { void applyGpu(); }}
           >
-            {state.gpuBusy === "apply" ? <BusyContent /> : "Apply GPU"}
+            {state.gpuBusy === "apply" ? <BusyContent /> : t("oc.applyGpu")}
           </button>
           <button
             class={"btn ghost" + (state.gpuBusy === "restore" ? " busy" : "")}
@@ -137,20 +142,20 @@ export function OcTab() {
             disabled={state.gpuBusy !== null}
             onClick={() => { void restoreGpu(); }}
           >
-            {state.gpuBusy === "restore" ? <BusyContent /> : "Restore stock"}
+            {state.gpuBusy === "restore" ? <BusyContent /> : t("oc.restoreStock")}
           </button>
         </div>
       </div>
 
       <div class="card cpu">
         <div class="chead">
-          <h2><span class="dot"></span> CPU Overclock</h2>
-          <span class={cpuPill.className} id="cpuPill">{cpuPill.text}</span>
+          <h2><span class="dot"></span> {t("oc.cpuOverclock")}</h2>
+          <span class={cpuPill.className} id="cpuPill">{cpuPillText}</span>
         </div>
         <div class="readout" id="cpuReadout">{cpuReadout}</div>
 
         <div class="switch-row">
-          <span>Apply on boot</span>
+          <span>{t("oc.applyOnBoot")}</span>
           <button
             class="tg"
             id="autoCpu"
@@ -161,7 +166,7 @@ export function OcTab() {
         </div>
 
         <div class="row">
-          <label>Little Cores</label>
+          <label>{t("oc.littleCores")}</label>
           <button
             type="button"
             class={"picker-btn cpu-pick" + (kind === "little" ? " open" : "")}
@@ -174,7 +179,7 @@ export function OcTab() {
           </button>
         </div>
         <div class="row">
-          <label>Big Cores</label>
+          <label>{t("oc.bigCores")}</label>
           <button
             type="button"
             class={"picker-btn cpu-pick" + (kind === "big" ? " open" : "")}
@@ -194,7 +199,7 @@ export function OcTab() {
             disabled={state.cpuBusy !== null}
             onClick={() => { void applyCpu(); }}
           >
-            {state.cpuBusy === "apply" ? <BusyContent /> : "Apply CPU"}
+            {state.cpuBusy === "apply" ? <BusyContent /> : t("oc.applyCpu")}
           </button>
           <button
             class={"btn ghost" + (state.cpuBusy === "restore" ? " busy" : "")}
@@ -202,7 +207,7 @@ export function OcTab() {
             disabled={state.cpuBusy !== null}
             onClick={() => { void restoreCpu(); }}
           >
-            {state.cpuBusy === "restore" ? <BusyContent /> : "Restore stock"}
+            {state.cpuBusy === "restore" ? <BusyContent /> : t("oc.restoreStock")}
           </button>
         </div>
       </div>

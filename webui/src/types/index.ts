@@ -30,6 +30,7 @@ export interface PresetOption {
 }
 
 export type PickerKind = "gpu" | "little" | "big";
+export type SheetKind = PickerKind | "language";
 export type OcClockDomain = "gpu" | "little" | "big";
 export type OcClockStatus = "stock" | "stockPreset" | "failed" | "success";
 export type ThemeMode = "light" | "dark" | "system";
