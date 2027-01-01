@@ -132,22 +132,18 @@ export function SettingsTab() {
         </div>
       </div>
 
-      <div class="card">
-        <div class="menu-list">
-          <button
-            type="button"
-            class={"menu-item language-item" + (kind === "language" ? " open" : "")}
-            id="btnLanguage"
-            onClick={openLanguage}
-          >
-            <div class="menu-text">
-              <b>{t("settings.languageTitle")}</b>
-              <span>{langName}</span>
-            </div>
-            <svg class="menu-arrow" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" /></svg>
-          </button>
+      <button
+        type="button"
+        class={"menu-item language-item" + (kind === "language" ? " open" : "")}
+        id="btnLanguage"
+        onClick={openLanguage}
+      >
+        <div class="menu-text">
+          <b>{t("settings.languageTitle")}</b>
+          <span>{langName}</span>
         </div>
-      </div>
+        <svg class="menu-arrow" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" /></svg>
+      </button>
 
       <div class="card advanced-card">
         <div class="switch-row advanced-switch">

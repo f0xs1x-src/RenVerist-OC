@@ -127,6 +127,7 @@
 .menu-text span { display: block; font-size: 12px; color: var(--tx-sub); margin-top: 1px; }
 .menu-arrow { width: 18px; height: 18px; flex: none; color: var(--pri); transition: transform .26s var(--ease-smooth); }
 .menu-item.language-item.open .menu-arrow { transform: rotate(180deg); }
+.menu-item.language-item { margin-bottom: 14px; }
 
 /* Theme picker with preview thumbnails */
 .theme-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
