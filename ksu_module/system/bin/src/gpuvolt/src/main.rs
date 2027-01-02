@@ -22,9 +22,7 @@ Options:
   -f, --freq <KHZ>  target clock, 1000000 to 1700000
   -e, --explain     also print how the value was derived (stderr)
   -h, --help        show this help
-  -V, --version     show the version
-
-Example: gpuvolt --freq 1300000 --explain";
+  -V, --version     show the version";
 
 enum Command {
     Help,
