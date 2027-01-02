@@ -20,7 +20,7 @@ fn moddir_from_exe(exe: &Path) -> Option<PathBuf> {
         env::current_dir().ok()?.join(exe)
     };
     let exe = exe.canonicalize().unwrap_or(exe);
-    exe.parent()?.parent().map(Path::to_path_buf)
+    exe.ancestors().nth(3).map(Path::to_path_buf)
 }
 
 impl Paths {

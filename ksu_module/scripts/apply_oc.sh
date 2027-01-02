@@ -32,22 +32,13 @@ gpu_fault_count() {
     echo "$c"
 }
 
-round_down() {
-    step="$1"
-    value="$2"
-    [ "$step" -gt 0 ] || { echo "$value"; return; }
-    echo $(( value / step * step ))
-}
-
 if [ ! -d "$OC_PARAMS" ]; then
     log "module parameters are missing; not loaded"
     exit 1
 fi
 
 [ -f "$OC_CONFIG" ] && . "$OC_CONFIG"
-GPU_VOLT_AUTO=1
-CPU_VOLT_AUTO=1
-CPU_VOLT_WRITE_ENABLE=0
+GPUVOLT="$MODDIR/system/bin/gpuvolt"
 rc=0
 fail() {
     rc=3
@@ -83,7 +74,6 @@ if [ "${AUTO_APPLY:-0}" != "1" ] && [ -z "$mode" ]; then
 fi
 
 over() { is_uint "$1" && [ "$1" -gt "$2" ]; }
-
 if [ -z "$mode" ] && [ "${ADVANCED_PRESETS:-0}" != "1" ]; then
     fallback=0
     [ "$apply_gpu" = 1 ] && over "${GPU_TARGET_KHZ:-}" 1600000 && fallback=1
@@ -141,16 +131,13 @@ if [ "$apply_gpu" = "1" ]; then
             gpu_khz="$gpu_max"
         fi
 
-        volt=""
-        if [ "${GPU_VOLT_AUTO:-1}" = "1" ]; then
-            volt="$("$MODDIR/system/bin/mtkvolt" "$gpu_khz" 2>/dev/null)"
-            case "$volt" in
-                ''|*[!0-9]*)
-                    log "GPU auto voltage unavailable for $gpu_khz ($volt); using fallback"
-                    volt=""
-                    ;;
-            esac
-        fi
+        volt="$("$GPUVOLT" --freq "$gpu_khz" 2>/dev/null)"
+        case "$volt" in
+            ''|*[!0-9]*)
+                log "GPU auto voltage unavailable for $gpu_khz ($volt); using fallback"
+                volt=""
+                ;;
+        esac
         if [ -z "$volt" ]; then
             volt="${GPU_TARGET_VOLT:-0}"
             if is_uint "$volt" && [ "$gpu_khz" -ge 1000000 ]; then
@@ -187,7 +174,7 @@ if [ "$apply_gpu" = "1" ]; then
                 if [ "$cur" -gt 0 ] && [ "$gpu_khz" -gt "$cur" ]; then
                     next=$(( (cur / gpu_step + 1) * gpu_step ))
                     while [ "$next" -lt "$gpu_khz" ]; do
-                        iv="$("$MODDIR/system/bin/mtkvolt" "$next" 2>/dev/null)"
+                        iv="$("$GPUVOLT" --freq "$next" 2>/dev/null)"
                         case "$iv" in ''|*[!0-9]*) iv="$volt" ;; esac
                         echo "$next" > "$OC_PARAMS/gpu_target_khz"
                         echo "$iv"   > "$OC_PARAMS/gpu_target_volt"
@@ -204,7 +191,7 @@ if [ "$apply_gpu" = "1" ]; then
                 echo "$vsram"   > "$OC_PARAMS/gpu_target_vsram"
                 echo 1          > "$OC_PARAMS/gpu_oc_apply"
                 res="$(cat "$OC_PARAMS/gpu_oc_result" 2>/dev/null)"
-                log "GPU: $gpu_khz kHz @ $volt raw (auto=$([ "${GPU_VOLT_AUTO:-1}" = 1 ] && echo 1 || echo 0), vsram=$vsram)"
+                log "GPU: $gpu_khz kHz @ $volt raw (vsram=$vsram)"
                 log "GPU result: $res"
                 case "$res" in
                     OK:*) gpu_state="$desired" ;;
@@ -236,49 +223,26 @@ if [ "$apply_cpu" = "1" ]; then
     elif ! is_uint "${CPU_BIG_TARGET_KHZ:-}"; then
         fail "invalid CPU_BIG_TARGET_KHZ; skipping CPU"
     else
-        cpu_step="${CPU_STEP_KHZ:-100000}"
-        is_uint "$cpu_step" && [ "$cpu_step" -gt 0 ] || cpu_step=100000
+        cpu_step="${CPU_STEP_KHZ:-50000}"
+        is_uint "$cpu_step" && [ "$cpu_step" -gt 0 ] || cpu_step=50000
 
         ll="${CPU_LITTLE_TARGET_KHZ}"
-        if [ "$ll" -gt 0 ]; then
-            rounded="$(round_down "$cpu_step" "$ll")"
-            if [ "$rounded" != "$ll" ]; then
-                log "CPU little target $ll rounded down to $rounded (${cpu_step} kHz steps)"
-                ll="$rounded"
-            fi
-            ll_max="${CPU_LITTLE_MAX_KHZ:-2800000}"
-            if [ "${CPU_VOLT_AUTO:-1}" != "1" ] && [ "${CPU_VOLT_WRITE_ENABLE:-0}" != "1" ] \
-               && [ "$ll_max" -gt "${CPU_NOVOLT_LITTLE_MAX_KHZ:-2100000}" ]; then
-                ll_max="${CPU_NOVOLT_LITTLE_MAX_KHZ:-2100000}"
-            fi
-            if [ "$ll" -gt "$ll_max" ]; then
-                log "CPU little target $ll clamped to validated ceiling $ll_max"
-                ll="$ll_max"
-            fi
+        ll_max="${CPU_LITTLE_MAX_KHZ:-2800000}"
+        if [ "$ll" -gt "$ll_max" ]; then
+            log "CPU little target $ll clamped to validated ceiling $ll_max"
+            ll="$ll_max"
         fi
 
         bb="${CPU_BIG_TARGET_KHZ}"
-        if [ "$bb" -gt 0 ]; then
-            rounded="$(round_down "$cpu_step" "$bb")"
-            if [ "$rounded" != "$bb" ]; then
-                log "CPU big target $bb rounded down to $rounded (${cpu_step} kHz steps)"
-                bb="$rounded"
-            fi
-            bb_max="${CPU_BIG_MAX_KHZ:-2550000}"
-            if [ "${CPU_VOLT_AUTO:-1}" != "1" ] && [ "${CPU_VOLT_WRITE_ENABLE:-0}" != "1" ] \
-               && [ "$bb_max" -gt "${CPU_NOVOLT_BIG_MAX_KHZ:-2300000}" ]; then
-                bb_max="${CPU_NOVOLT_BIG_MAX_KHZ:-2300000}"
-            fi
-            if [ "$bb" -gt "$bb_max" ]; then
-                log "CPU big target $bb clamped to validated ceiling $bb_max"
-                bb="$bb_max"
-            fi
+        bb_max="${CPU_BIG_MAX_KHZ:-2550000}"
+        if [ "$bb" -gt "$bb_max" ]; then
+            log "CPU big target $bb clamped to validated ceiling $bb_max"
+            bb="$bb_max"
         fi
 
-        eff_mode=1
-        desired="$ll $bb $eff_mode"
+        desired="$ll $bb"
         if [ "$prev_cpu" = "$desired" ]; then
-            log "CPU already applied: little=$ll big=$bb voltage_mode=$eff_mode"
+            log "CPU already applied: little=$ll big=$bb"
             cpu_state="$desired"
         else
             echo 0 > "$OC_PARAMS/cpu_volt_reassert"
@@ -300,8 +264,8 @@ if [ "$apply_cpu" = "1" ]; then
                 printf '%s\n%s\n%s\n' "${gpu_state:-none}" "none" "$(oc_instance_key 2>/dev/null)" > "$OC_STATE" 2>/dev/null
                 exit 3
             fi
-            l="$(round_down "$cpu_step" "$cur_l")"
-            b="$(round_down "$cpu_step" "$cur_b")"
+            l="$cur_l"
+            b="$cur_b"
             ll_target="$ll"
             bb_target="$bb"
             [ "$ll_target" -eq 0 ] && ll_target="$l"
@@ -334,14 +298,10 @@ if [ "$apply_cpu" = "1" ]; then
                 fi
                 echo "$l" > "$OC_PARAMS/cpu_little_target_khz"
                 echo "$b" > "$OC_PARAMS/cpu_big_target_khz"
-                if [ "$eff_mode" = "1" ]; then
-                    echo 1 > "$OC_PARAMS/cpu_volt_write_enable"
-                fi
+                echo 1 > "$OC_PARAMS/cpu_volt_write_enable"
                 echo 1 > "$OC_PARAMS/cpu_oc_apply"
-                if [ "$eff_mode" = "1" ]; then
-                    echo 0 > "$OC_PARAMS/cpu_volt_write_enable"
-                fi
-                log "CPU ramp: little=$l big=$b voltage=$([ "$eff_mode" = "1" ] && echo written || echo untouched)"
+                echo 0 > "$OC_PARAMS/cpu_volt_write_enable"
+                log "CPU ramp: little=$l big=$b"
                 sleep_ms "${CPU_STEP_DELAY_MS:-400}"
                 guard=$((guard + 1))
             done

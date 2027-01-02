@@ -2,22 +2,35 @@
 
 # Mitwirkende
 
-Samsung-MT6789-Port des KernelSU-Moduls `overclock_mt6789`, unter GPL-2.0 (siehe [`LICENSE`](../LICENSE)). Danke an alle.
+Dies ist der Samsung-MT6789-Port des KernelSU-Moduls `overclock_mt6789`, veröffentlicht unter GPL-2.0 (siehe [`LICENSE`](../LICENSE)). Danke an alle unten Genannten.
 
 ## Autoren
 
-| Autor | Beitrag |
-|---|---|
-| **Anomali1304** and contributors ([Overclock_MT6789](https://github.com/Anomali1304/Overclock_MT6789) (GPL-2.0)) | Ursprüngliches Modul für POCO M5 |
-| **Lemon UI ROM** ([UltraLemon based](https://github.com/Lemon-UI-Rom/UltraLemon-), [Telegram](https://t.me/lemonuiromupdates)) | Port auf Linux 6.12 |
-| **mylove90** ([UltraLemon](https://github.com/mylove90/UltraLemon), branch `v6.12` (GPL-2.0)) | KernelSU-ZIP, `kopatch`, Tests auf dem Galaxy A15 |
-| **f0xs1x-src** ([GitHub](https://github.com/f0xs1x-src/overclock-mt6789), [Telegram](https://t.me/f0xs1xsrc)) | Samsung-G99-Port: Multi-Modell-Prüfung, CRC-Profil, `vermagic`, Spannung pro Chip, WebUI-Fixes |
+| Autor | Beitrag | Quelle |
+|---|---|---|
+| **Anomali1304** und Mitwirkende | Ursprüngliches Modul für das POCO M5 (`rock`, Linux 5.10): Ansatz mit GPU-OPP-Tabelle und `cpufreq-hw`-LUT, Parameterdesign | [Overclock_MT6789](https://github.com/Anomali1304/Overclock_MT6789) (GPL-2.0) |
+| **Lemon UI ROM** | Portierung des Moduls auf Linux 6.12 | [Basiert auf UltraLemon](https://github.com/Lemon-UI-Rom/UltraLemon-), [Telegram](https://t.me/lemonuiromupdates) |
+| **mylove90** | KernelSU-Zip-Paketierung, `kopatch`, Tests auf dem Galaxy A15 | [UltraLemon](https://github.com/mylove90/UltraLemon), branch `v6.12` (GPL-2.0) |
+| **f0xs1x-src** | Samsung-G99-Port | [GitHub](https://github.com/f0xs1x-src/overclock-mt6789), [Telegram](https://t.me/f0xs1xsrc) |
 
-## Plattform-Komponenten
+### Beiträge zum Samsung-Port
 
-Samsung (Kernel und GPLv2-Quellen), MediaTek (MT6789-Treiber), KernelSU, Android/AOSP.
+- Geräteprüfung für mehrere Modelle und One UI 9
+- Kernel-CRC-Profil und `extra_crcs.map`
+- Umschreiben von `vermagic` für eine modellübergreifende `.ko`
+- Standardprofil und Spannungsableitung je Chip
+- WebUI-Korrekturen, Beschriftungen und Standardwerte
 
-## Lizenzhinweis des Originals
+## Plattformkomponenten
+
+- **Samsung:** Galaxy-Kernel 6.12, Vendor-Module und [GPLv2-Quellen](https://opensource.samsung.com)
+- **MediaTek:** MT6789-Plattformtreiber (`gpufreq`, GED, `cpufreq-hw`, MFGPLL)
+- **KernelSU:** Modul-Framework und WebUI-Host
+- **Android / AOSP:** Toolchain, Build-System und GKI-Manifest
+
+## Lizenzhinweis des Upstreams
+
+Hier der Hinweis aus dem Upstream-Repo:
 
 > This project builds and packages Linux kernel sources and out-of-tree kernel
 > modules, which are themselves licensed GPL-2.0. The build scripts, stage
@@ -31,3 +44,5 @@ Samsung (Kernel und GPLv2-Quellen), MediaTek (MT6789-Treiber), KernelSU, Android
 > Individual components (the kernel source pulled by `stages/10-download.sh`,
 > KernelSU / KernelSU-Next / ReSukiSU, SUSFS, vendor MediaTek modules) retain
 > their own upstream licenses — see each project's own repository for details.
+
+Dieses Repo enthält den vollständigen GPL-2.0-Text in [`LICENSE`](../LICENSE), nicht nur den Hinweis oben.

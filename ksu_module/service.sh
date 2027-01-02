@@ -21,7 +21,6 @@ log() {
 oc_say() { log "$*"; }
 
 oc_load_profile "$DEVICE_PROFILE" || exit 0
-
 PENDING="$OC_STATE_DIR/apply_pending"
 apply_profile() {
     if [ -f "$MODDIR/scripts/apply_oc.sh" ]; then
@@ -94,13 +93,13 @@ repatch_module() {
     rm -f "$KO.tmp"
     log "kernel changed; re-patching from current device modules"
     "$KOPATCH" patch "$KO" \
+        --module-dir /system_dlkm/lib/modules \
         --module-dir /vendor/lib/modules \
         --module-dir /vendor_dlkm/lib/modules \
         --extra-crcs "$EXTRA_CRCS" \
         --vermagic "$CURRENT_KERNEL" \
         --output "$KO.tmp" \
-        --strict \
-        --prune-missing >> "$OC_LOG" 2>&1
+        --strict >> "$OC_LOG" 2>&1
     rc=$?
 
     if [ "$rc" -eq 0 ] && [ -s "$KO.tmp" ]; then

@@ -12,8 +12,8 @@ renverist-oc.zip
 # Native helpers (rebuilt by .github/workflows/build.yml)
 ksu_module/system/bin/kopatch
 ksu_module/system/bin/kopatch-*
-ksu_module/system/bin/mtkvolt
-ksu_module/system/bin/src/mtkvolt/target/
+ksu_module/system/bin/gpuvolt
+ksu_module/system/bin/src/gpuvolt/target/
 
 # WebUI
 webui/node_modules/

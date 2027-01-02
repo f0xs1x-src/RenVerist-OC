@@ -2,22 +2,35 @@
 
 # クレジット
 
-KernelSU モジュール `overclock_mt6789` の Samsung MT6789 移植版で、GPL-2.0 です（[`LICENSE`](../LICENSE)）。皆さんに感謝します。
+これは KernelSU モジュール `overclock_mt6789` の Samsung MT6789 移植版で、GPL-2.0 で公開しています（[`LICENSE`](../LICENSE) を参照）。以下の皆さんに感謝します。
 
 ## 作者
 
-| 作者 | 貢献 |
-|---|---|
-| **Anomali1304** and contributors ([Overclock_MT6789](https://github.com/Anomali1304/Overclock_MT6789) (GPL-2.0)) | POCO M5 向けの元モジュール |
-| **Lemon UI ROM** ([UltraLemon based](https://github.com/Lemon-UI-Rom/UltraLemon-), [Telegram](https://t.me/lemonuiromupdates)) | Linux 6.12 への移植 |
-| **mylove90** ([UltraLemon](https://github.com/mylove90/UltraLemon), branch `v6.12` (GPL-2.0)) | KernelSU zip 化、`kopatch`、Galaxy A15 でのテスト |
-| **f0xs1x-src** ([GitHub](https://github.com/f0xs1x-src/overclock-mt6789), [Telegram](https://t.me/f0xs1xsrc)) | Samsung G99 移植：複数機種対応、CRC プロファイル、`vermagic`、チップ別電圧、WebUI 修正 |
+| 作者 | 貢献内容 | ソース |
+|---|---|---|
+| **Anomali1304** と貢献者 | POCO M5（`rock`、Linux 5.10）向けのオリジナルモジュール：GPU OPP テーブルと `cpufreq-hw` LUT の手法、パラメータ設計 | [Overclock_MT6789](https://github.com/Anomali1304/Overclock_MT6789) (GPL-2.0) |
+| **Lemon UI ROM** | モジュールの Linux 6.12 への移植 | [UltraLemon ベース](https://github.com/Lemon-UI-Rom/UltraLemon-), [Telegram](https://t.me/lemonuiromupdates) |
+| **mylove90** | KernelSU zip のパッケージ化、`kopatch`、Galaxy A15 でのテスト | [UltraLemon](https://github.com/mylove90/UltraLemon), branch `v6.12` (GPL-2.0) |
+| **f0xs1x-src** | Samsung G99 への移植 | [GitHub](https://github.com/f0xs1x-src/overclock-mt6789), [Telegram](https://t.me/f0xs1xsrc) |
 
-## プラットフォーム
+### Samsung 移植版での貢献
 
-Samsung（カーネルと GPLv2 ソース）、MediaTek（MT6789 ドライバ）、KernelSU、Android/AOSP。
+- 複数機種と One UI 9 のデバイスチェック
+- カーネル CRC プロファイルと `extra_crcs.map`
+- 機種をまたぐ `.ko` のための `vermagic` 書き換え
+- デフォルトプロファイルとチップごとの電圧算出
+- WebUI の修正、ラベル、デフォルト値
 
-## 上流のライセンス表記
+## プラットフォームコンポーネント
+
+- **Samsung:** Galaxy カーネル 6.12、ベンダーモジュール、[GPLv2 ソース](https://opensource.samsung.com)
+- **MediaTek:** MT6789 プラットフォームドライバー（`gpufreq`、GED、`cpufreq-hw`、MFGPLL）
+- **KernelSU:** モジュールフレームワークと WebUI ホスト
+- **Android / AOSP:** ツールチェーン、ビルドシステム、GKI マニフェスト
+
+## アップストリームのライセンス表示
+
+以下はアップストリームリポジトリの表示です。
 
 > This project builds and packages Linux kernel sources and out-of-tree kernel
 > modules, which are themselves licensed GPL-2.0. The build scripts, stage
@@ -31,3 +44,5 @@ Samsung（カーネルと GPLv2 ソース）、MediaTek（MT6789 ドライバ）
 > Individual components (the kernel source pulled by `stages/10-download.sh`,
 > KernelSU / KernelSU-Next / ReSukiSU, SUSFS, vendor MediaTek modules) retain
 > their own upstream licenses — see each project's own repository for details.
+
+このリポジトリには上記の表示だけでなく、GPL-2.0 の全文を [`LICENSE`](../LICENSE) に収録しています。

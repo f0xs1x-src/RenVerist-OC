@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 
+#include <linux/devfreq.h>
 #include <linux/module.h>
 #include <linux/moduleparam.h>
 #include <linux/kernel.h>
@@ -152,7 +153,6 @@ static void __iomem *g_apmixed_va;
 #define ROUNDING_VALUE 5U
 #define POSDIV_SHIFT   24U
 
-#define POSDIV_2_MAX_FREQ  1750000U
 /* Software voltage ceiling (1.15 V). */
 #define GPU_OC_MAX_KHZ     1700000U
 #define POSDIV_4_MIN_FREQ  375000U
@@ -204,7 +204,7 @@ static enum gpufreq_posdiv freq_to_posdiv_gpu(unsigned int freq_khz)
 }
 
 static __nocfi bool write_pll_con1_safe(void __iomem *reg, const char *pll_name,
-				 unsigned int freq_old_khz, unsigned int freq_new_khz)
+				 unsigned int freq_khz)
 {
 	enum gpufreq_posdiv target_posdiv;
 	unsigned int pcw, pll, cur_posdiv;
@@ -212,13 +212,12 @@ static __nocfi bool write_pll_con1_safe(void __iomem *reg, const char *pll_name,
 	if (!reg || !sym_mtk_fh_set_rate)
 		return false;
 
-	target_posdiv = freq_to_posdiv_gpu(freq_new_khz);
-	pcw = calc_pcw(freq_new_khz, target_posdiv);
+	target_posdiv = freq_to_posdiv_gpu(freq_khz);
+	pcw = calc_pcw(freq_khz, target_posdiv);
 	if (!pcw)
 		return false;
 
 	/* Write order follows the current register: a larger divider goes first. */
-	(void)freq_old_khz;
 	cur_posdiv = (readl(reg) >> POSDIV_SHIFT) & 0x7u;
 
 	if ((unsigned int)target_posdiv > cur_posdiv) {
@@ -240,7 +239,7 @@ static __nocfi bool write_pll_con1_safe(void __iomem *reg, const char *pll_name,
 static __nocfi void gpu_pll_work_fn(struct work_struct *work)
 {
 	struct gpufreq_opp_info *wt;
-	unsigned int freq_old, freq_new;
+	unsigned int freq;
 	int idx;
 
 	if (atomic_read(&overclock_mt6789_suspended))
@@ -256,11 +255,9 @@ static __nocfi void gpu_pll_work_fn(struct work_struct *work)
 	if (!wt)
 		return;
 
-	freq_new = wt[idx].freq;
-	freq_old = g_last_pll_freq ? g_last_pll_freq : g_gpu_orig[idx].freq;
-
-	if (write_pll_con1_safe(MFGPLL_CON1, MFG_PLL_NAME, freq_old, freq_new))
-		g_last_pll_freq = freq_new;
+	freq = wt[idx].freq;
+	if (write_pll_con1_safe(MFGPLL_CON1, MFG_PLL_NAME, freq))
+		g_last_pll_freq = freq;
 	else
 		snprintf(gpu_oc_result, sizeof(gpu_oc_result),
 			 "FAIL: PLL write refused (idx=%d) — OC not applied to PLL", idx);
@@ -326,6 +323,62 @@ static __nocfi void ged_snapshot_resync(int idx, const struct gpufreq_opp_info *
 	(*sym_ged_g_working_table)[idx] = *val;
 }
 
+typedef struct devfreq *(*fn_devfreq_by_node_t)(struct device_node *node);
+static fn_devfreq_by_node_t sym_devfreq_by_node;
+static unsigned long g_devfreq_stock_hz;
+
+/*
+ * The mali devfreq node keeps its own copy of the OPP table from boot, and
+ * kernel manager apps read the max GPU clock from it. khz == 0 restores stock.
+ */
+static __nocfi void gpu_devfreq_sync(unsigned int khz)
+{
+	unsigned long old_hz, new_hz;
+	struct devfreq *df;
+	struct device *mali;
+	unsigned int top;
+
+	if (!khz && !g_devfreq_stock_hz)
+		return;
+	if (!sym_devfreq_by_node)
+		sym_devfreq_by_node = (fn_devfreq_by_node_t)
+			resolve_ksym("devfreq_get_devfreq_by_node");
+	if (!sym_devfreq_by_node)
+		return;
+
+	mali = bus_find_device_by_name(&platform_bus_type, NULL, "13000000.mali");
+	if (!mali)
+		return;
+	df = sym_devfreq_by_node(mali->of_node);
+	if (IS_ERR_OR_NULL(df)) {
+		pr_warn("overclock_mt6789: mali devfreq not found, apps will show the stock GPU clock\n");
+		goto put;
+	}
+
+	mutex_lock(&df->lock);
+	if (!df->freq_table || !df->max_state)
+		goto unlock;
+	top = df->freq_table[0] >= df->freq_table[df->max_state - 1] ?
+	      0 : df->max_state - 1;
+	old_hz = df->freq_table[top];
+	/* Leave the table alone if it is not in Hz. */
+	if (old_hz < 100000000UL)
+		goto unlock;
+
+	if (!g_devfreq_stock_hz)
+		g_devfreq_stock_hz = old_hz;
+	new_hz = khz ? khz * 1000UL : g_devfreq_stock_hz;
+	df->freq_table[top] = new_hz;
+	if (df->scaling_max_freq == old_hz)
+		df->scaling_max_freq = new_hz;
+	if (!khz)
+		g_devfreq_stock_hz = 0;
+unlock:
+	mutex_unlock(&df->lock);
+put:
+	put_device(mali);
+}
+
 static __nocfi int gpu_patch_working_table(unsigned int freq, unsigned int volt,
 			   unsigned int vsram)
 {
@@ -369,6 +422,7 @@ static __nocfi int gpu_patch_working_table(unsigned int freq, unsigned int volt,
 		return ret;
 	}
 	ged_snapshot_resync(0, &wt[0]);
+	gpu_devfreq_sync(freq);
 	snprintf(gpu_oc_result, sizeof(gpu_oc_result),
 		 "OK: idx0 freq=%u volt=%u vsram=%u (n=%d, signed=%s, ged_sync=%s)",
 		 freq, volt, vsram, n, st ? "yes" : "no",
@@ -407,8 +461,9 @@ static __nocfi unsigned int gpu_restore_working_table(void)
 		g_gpu_patched[i] = false;
 	}
 	if (pll_fix_khz &&
-	    write_pll_con1_safe(MFGPLL_CON1, MFG_PLL_NAME, g_last_pll_freq, pll_fix_khz))
+	    write_pll_con1_safe(MFGPLL_CON1, MFG_PLL_NAME, pll_fix_khz))
 		pll_done_khz = pll_fix_khz;
+	gpu_devfreq_sync(0);
 	atomic_set(&g_last_commit_idx, -1);
 	g_last_pll_freq = 0;
 	return pll_done_khz;
@@ -2395,7 +2450,6 @@ static fn_ski_limit_t ski_custom_upbound;
 static fn_ski_bottom_t ski_get_bottom;
 static fn_ski_ceiling_t ski_get_ceiling;
 static struct kobject *ski_kobj;
-static struct kobject *cpu_policy_kobj;
 static unsigned int ski_custom_max_khz;
 static unsigned int ski_custom_min_khz;
 

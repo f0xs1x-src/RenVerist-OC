@@ -1,5 +1,7 @@
 [English](README.md) | [Bahasa Indonesia](README_ID.md) | [简体中文](README_zh_CN.md) | [繁體中文](README_zh_TW.md) | [日本語](README_ja.md) | [한국어](README_ko.md) | [Español](README_es.md) | [Português (BR)](README_pt_BR.md) | [Français](README_fr.md) | [Deutsch](README_de.md) | **Русский** | [Türkçe](README_tr.md) | [Tiếng Việt](README_vi.md)
 
+![RenVerist](../ksu_module/banner.png)
+
 # RenVerist
 
 Разгон GPU и CPU на телефонах Samsung с MediaTek MT6789 (Helio G99), One UI 9 и Linux 6.12. Это модуль KernelSU, частоты меняются прямо из WebUI.
@@ -24,7 +26,7 @@ SoC и драйверы одинаковые, но таблицы DVFS, запа
 1. Скачайте `renverist-oc.zip` из релиза или CI.
 2. В KernelSU Manager откройте **Модули > Установить из памяти** и выберите zip.
 3. Перезагрузитесь (на temproot хватит мягкой перезагрузки).
-4. Откройте WebUI модуля.
+4. Откройте WebUI модуля из KernelSU Manager.
 
 Установщик проверяет модель и One UI и патчит `.ko` под ваше ядро. Если ядро изменится, он пропатчит снова при загрузке.
 
@@ -72,7 +74,7 @@ SoC и драйверы одинаковые, но таблицы DVFS, запа
 | `AUTO_GPU`, `AUTO_CPU` | Что применять при загрузке |
 | `ADVANCED_PRESETS` | Разрешить Advanced при загрузке |
 | `GPU_TARGET_KHZ` | Частота GPU |
-| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | Частоты CPU, шаг 50 МГц |
+| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | Частоты CPU |
 | `GPU_VOLT_OFFSET_RAW` | Подстройка напряжения GPU |
 | `CPU_VOLT_OFFSET_RAW` | Подстройка напряжения little |
 | `GPU_FAULT_GUARD` | Возврат к стоку при сбоях Mali |
@@ -81,9 +83,11 @@ SoC и драйверы одинаковые, но таблицы DVFS, запа
 
 ## Напряжение
 
-Единица raw = 10 мкВ (`80625` = 806.25 мВ). GPU и little считаются по таблицам вашего чипа, big остаётся стоковым.
+Единица raw = 10 мкВ (`80625` = 806.25 мВ).
 
-Андервольт GPU: снижайте `GPU_VOLT_OFFSET_RAW` по 625, тестируйте 10-15 минут и смотрите `dmesg`. Появился сбой, вернитесь на два шага. На время тестов `AUTO_APPLY=0`. Для повседневки берите низкие пресеты.
+GPU и little считаются по таблицам вашего чипа, big остаётся стоковым.
+
+Андервольт GPU: снижайте `GPU_VOLT_OFFSET_RAW` по 625, тестируйте 10-15 минут и проверяйте `dmesg` на сбои Mali. Появился сбой, вернитесь на два шага. На время тестов `AUTO_APPLY=0`. Для повседневки берите низкие пресеты.
 
 ## Диагностика и восстановление
 
@@ -92,10 +96,9 @@ M=/data/adb/modules/renverist-oc
 su -c "sh $M/scripts/verify.sh"
 su -c "tail -n 80 $M/state/load.log"
 su -c "sh $M/scripts/restore_oc.sh"          # add gpu or cpu to restore just one
-su -c "sh $M/scripts/selftest.sh"            # read-only checks
-su -c "sh $M/scripts/selftest.sh apply"      # apply, record, restore
-su -c "sh $M/scripts/selftest.sh watch 60"   # record while something is running
 ```
+
+Для диагностики нажмите **Action** у модуля в менеджере. Каждая проверка получает PASS, WARN или FAIL, отчёт сохраняется в `Download/RenVerist/`. Приложите его к сообщению об ошибке.
 
 - При успехе в `gpu_oc_result` и `cpu_oc_result` будет `OK:`.
 - Если телефон не проработал 180 секунд после применения при загрузке, `AUTO_APPLY` станет `0`.
@@ -126,4 +129,4 @@ make check-clang KDIR=~/OSS/common WORKSPACE=~/OSS
 
 ## Лицензия
 
-GPL-2.0, см. [`LICENSE`](../LICENSE). Исходники ядра на [Samsung Open Source](https://opensource.samsung.com).
+GPL-2.0, см. [`LICENSE`](../LICENSE). Исходники ядра на [Samsung Open Source](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F).

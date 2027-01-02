@@ -31,7 +31,7 @@ if [ ! -x "$OC_KOPATCH" ]; then
 fi
 
 for _f in service.sh uninstall.sh scripts/oc_lib.sh scripts/apply_oc.sh scripts/restore_oc.sh \
-          system/bin/mtkvolt scripts/verify.sh scripts/selftest.sh scripts/cpu_diag.sh; do
+          system/bin/gpuvolt scripts/verify.sh scripts/cpu_diag.sh action.sh; do
     [ -f "$MODPATH/$_f" ] && chmod 0755 "$MODPATH/$_f"
 done
 
@@ -42,15 +42,14 @@ ui_print "- Model: $(getprop ro.product.model)"
 ui_print "- One UI: $(getprop_first ro.build.version.oneui.release ro.build.version.oneui)"
 ui_print "- Kernel: $(uname -r)"
 ui_print "- Harvesting CRCs from device modules"
-
 "$OC_KOPATCH" patch "$MODPATH/overclock_mt6789.ko" \
+    --module-dir /system_dlkm/lib/modules \
     --module-dir /vendor/lib/modules \
     --module-dir /vendor_dlkm/lib/modules \
     --extra-crcs "$MODPATH/config/extra_crcs.map" \
     --vermagic "$(uname -r)" \
     --output "$MODPATH/overclock_mt6789.ko.patched" \
-    --strict \
-    --prune-missing || abort "CRC/vermagic patch failed; module was not installed"
+    --strict || abort "CRC/vermagic patch failed (see messages above); module was not installed"
 
 mv -f "$MODPATH/overclock_mt6789.ko.patched" "$MODPATH/overclock_mt6789.ko"
 chmod 0644 "$MODPATH/overclock_mt6789.ko"
@@ -59,11 +58,11 @@ printf '%s\n' "$(uname -r)" > "$OC_STATE_DIR/flashed_kernel"
 MODID="${MODPATH##*/}"
 MODROOT=/data/adb/modules
 OLD="$MODROOT/$MODID"
+PREV="$OLD"
+[ -f "$PREV/config/config.prop" ] || PREV="$MODROOT/$OC_LEGACY_ID"
 NEW_BUILD="$(oc_disk_build "$MODPATH")"
 ui_print " "
 ui_print "- Module build: $NEW_BUILD"
-
-LEGACY="$MODROOT/$OC_LEGACY_ID"
 
 ko_build() {
     "$OC_KOPATCH" info "$1" version 2>/dev/null | head -n 1
@@ -77,8 +76,7 @@ if oc_is_loaded; then
         ui_print "- Loaded kernel module is already this build"
     else
         ui_print "- Old kernel module build in memory: ${LOADED_BUILD:-1.0.0 or older}"
-        MODDIR="$OLD"
-        [ -f "$OLD/scripts/restore_oc.sh" ] || MODDIR="$LEGACY"
+        MODDIR="$PREV"
         if oc_try_unload; then
             ui_print "- Old kernel module unloaded; the new one loads on next boot"
         else
@@ -122,40 +120,28 @@ done
 for _f in /data/local/tmp/overclock_mt6789.ko /data/local/tmp/$OC_LEGACY_KO; do
     [ -f "$_f" ] || continue
     ui_print "- Removing stray kernel module copy: $_f"
-    rm -f "$_f" 2>/dev/null
+    rm -f "$_f"
 done
 
 printf '%s\n' "$NEW_BUILD" > "$OC_STATE_DIR/installed_build"
+USER_KEYS="AUTO_APPLY AUTO_GPU AUTO_CPU ADVANCED_PRESETS
+    GPU_TARGET_KHZ CPU_LITTLE_TARGET_KHZ CPU_BIG_TARGET_KHZ
+    GPU_VOLT_OFFSET_RAW CPU_VOLT_OFFSET_RAW GPU_FAULT_GUARD
+    CPU_GUARD_FORCE_MAX CPU_OPP_INSERT CPU_RESTORE_VOLT"
 
 migrate_config() {
-    _old="$OLD/config/config.prop"
-    [ -f "$_old" ] || _old="$LEGACY/config/config.prop"
+    _old="$PREV/config/config.prop"
     _new="$MODPATH/config/config.prop"
     [ -f "$_old" ] && [ -f "$_new" ] || return 0
     _n=0
-    _skip_rev=""
-    grep -q '^CONFIG_REV=2$\|^CONFIG_REV=3$\|^CONFIG_REV=4$\|^CONFIG_REV=5$' "$_old" || _skip_rev="CPU_VOLT_AUTO CPU_BIG_STOCK_VOLT_RAW"
-    if ! grep -q '^CONFIG_REV=3$\|^CONFIG_REV=4$\|^CONFIG_REV=5$' "$_old"; then
-        _skip_rev="$_skip_rev AUTO_GPU AUTO_CPU CPU_VOLT_AUTO"
-    fi
-    if ! grep -q '^CONFIG_REV=4$\|^CONFIG_REV=5$' "$_old"; then
-        _skip_rev="$_skip_rev GPU_VOLT_AUTO"
-    fi
-    if ! grep -q '^CONFIG_REV=5$' "$_old"; then
-        _skip_rev="$_skip_rev GPU_TARGET_VOLT CPU_STATS_REFRESH CPU_VOLT_REASSERT"
-    fi
-    while IFS='=' read -r _k _v; do
+    for _k in $USER_KEYS; do
         case "$_k" in
-            ''|'#'*|*[!A-Z0-9_]*) continue ;;
-            CONFIG_REV) continue ;;
-            GPU_MAX_KHZ|CPU_LITTLE_MAX_KHZ|CPU_BIG_MAX_KHZ|CPU_VOLT_WRITE_ENABLE|\
-            CPU_VOLT_ABS_MAX_RAW|CPU_VOLT_MAX_DELTA_RAW) continue ;;
+            AUTO_GPU|AUTO_CPU) grep -q '^CONFIG_REV=[345]' "$_old" || continue ;;
         esac
-        case "$_v" in ''|-|*[!0-9-]*|*?-*) continue ;; esac
-        case " $_skip_rev " in *" $_k "*) continue ;; esac
-        grep -q "^$_k=" "$_new" || continue
+        _v="$(sed -n "s/^$_k=//p" "$_old" | tail -n 1 | tr -d '\r')"
+        case "$_v" in ''|-|*[!0-9-]*|?*-*) continue ;; esac
         sed -i "s/^$_k=.*/$_k=$_v/" "$_new" && _n=$((_n + 1))
-    done < "$_old"
+    done
     ui_print "- Kept $_n setting(s) from the previous config"
 }
 migrate_config

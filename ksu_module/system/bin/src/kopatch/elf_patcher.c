@@ -227,25 +227,23 @@ static bool patch_vermagic_buffer(uint8_t *buf, size_t file_size, const char *ne
     char *space = strchr(rest, ' ');
     const char *suffix = space ? space : "";
 
+    size_t room = old_len;
+    while (room + 1 < max_avail && found[room + 1] == '\0') room++;
+
     char new_str[256];
     int new_len = snprintf(new_str, sizeof(new_str), "vermagic=%s%s", new_release, suffix);
-    if (new_len < 0 || (size_t)new_len > old_len) {
-        fprintf(stderr, "vermagic too long: new=%d old=%zu\n", new_len, old_len);
+    if (new_len < 0 || (size_t)new_len > room) {
+        fprintf(stderr, "vermagic too long: new=%d room=%zu\n", new_len, room);
         return false;
     }
 
     memcpy(found, new_str, (size_t)new_len);
-    if ((size_t)new_len < old_len) {
-        memset(found + new_len, 0, old_len - (size_t)new_len);
+    if ((size_t)new_len < room) {
+        memset(found + new_len, 0, room - (size_t)new_len);
     }
 
     printf("patched vermagic: %s\n", new_str);
     return true;
-}
-
-static void disable_version_name(char *name) {
-    if (name[0] != '\0')
-        name[0] = '\001';
 }
 
 int patch_ko_file(const PatchConfig *cfg, const CrcTable *table) {
@@ -257,8 +255,8 @@ int patch_ko_file(const PatchConfig *cfg, const CrcTable *table) {
     }
 
     int changed = 0;
-    int resolved = 0;
-    int skipped = 0;
+    int basic = 0;
+    int extended = 0;
     int missing = 0;
 
     ElfSectionView v_sec;
@@ -273,16 +271,10 @@ int patch_ko_file(const PatchConfig *cfg, const CrcTable *table) {
             uint32_t old_crc = read_le32(entry);
             uint32_t new_crc = 0;
             if (!crc_table_get(table, name, &new_crc)) {
-                if (cfg->prune_missing) {
-                    fprintf(stderr, "skipping unverified CRC: %s\n", name);
-                    disable_version_name((char *)(entry + 8));
-                    skipped++;
-                } else {
-                    fprintf(stderr, "missing CRC: %s\n", name);
-                    missing++;
-                }
+                fprintf(stderr, "missing CRC: %s\n", name);
+                missing++;
             } else {
-                resolved++;
+                basic++;
                 if (old_crc != new_crc) {
                     write_le64_from_u32(entry, new_crc);
                     changed++;
@@ -311,16 +303,10 @@ int patch_ko_file(const PatchConfig *cfg, const CrcTable *table) {
                 uint32_t old_crc = read_le32(crc_ptr);
                 uint32_t new_crc = 0;
                 if (!crc_table_get(table, sym, &new_crc)) {
-                    if (cfg->prune_missing) {
-                        fprintf(stderr, "skipping unverified CRC: %s\n", sym);
-                        disable_version_name((char *)sym);
-                        skipped++;
-                    } else {
-                        fprintf(stderr, "missing CRC: %s\n", sym);
-                        missing++;
-                    }
+                    fprintf(stderr, "missing CRC: %s\n", sym);
+                    missing++;
                 } else {
-                    resolved++;
+                    extended++;
                     if (old_crc != new_crc) {
                         write_le32(crc_ptr, new_crc);
                         changed++;
@@ -332,8 +318,8 @@ int patch_ko_file(const PatchConfig *cfg, const CrcTable *table) {
         }
     }
 
-    printf("patched %d CRC entries; skipped %d; missing %d\n",
-           resolved, skipped, missing);
+    printf("CRC entries: %d basic, %d extended, %d missing\n",
+           basic, extended, missing);
     printf("CRC values rewritten: %d\n", changed);
     if (missing > 0 && cfg->strict) {
         fprintf(stderr, "strict mode: refusing to accept missing CRCs\n");

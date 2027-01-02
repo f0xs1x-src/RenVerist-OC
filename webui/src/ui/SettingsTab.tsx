@@ -17,7 +17,6 @@ export function SettingsTab() {
   const { lang } = useStore(languageStore);
   const { kind } = useStore(pickerStore);
   const langName = LANGUAGES.find((item) => item.code === lang)?.nativeName || "English";
-
   const toggleAdvancedPresets = () => {
     if (advanced.enabled) {
       setAdvancedPresets(false);

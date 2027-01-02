@@ -280,13 +280,11 @@ export async function applyGpu(): Promise<void> {
     deviceStore.set({ gpuRaw: result.volt });
     const prev = {
       GPU_TARGET_KHZ: state.cfg.GPU_TARGET_KHZ,
-      GPU_VOLT_AUTO: state.cfg.GPU_VOLT_AUTO,
       GPU_TARGET_VOLT: state.cfg.GPU_TARGET_VOLT,
       GPU_TARGET_VSRAM: state.cfg.GPU_TARGET_VSRAM,
     };
     await writeConfig({
       GPU_TARGET_KHZ: khz,
-      GPU_VOLT_AUTO: 1,
       GPU_TARGET_VOLT: result.volt,
       GPU_TARGET_VSRAM: 0,
     });
@@ -332,8 +330,6 @@ export async function applyCpu(): Promise<void> {
     await writeConfig({
       CPU_LITTLE_TARGET_KHZ: ll,
       CPU_BIG_TARGET_KHZ: bb,
-      CPU_VOLT_AUTO: 1,
-      CPU_VOLT_WRITE_ENABLE: 0,
     });
     const response = await runApplyJob("cpu");
     if (response.e !== 0 || !response.o.startsWith("OK")) {

@@ -1,5 +1,7 @@
 [English](README.md) | [Bahasa Indonesia](README_ID.md) | [简体中文](README_zh_CN.md) | **繁體中文** | [日本語](README_ja.md) | [한국어](README_ko.md) | [Español](README_es.md) | [Português (BR)](README_pt_BR.md) | [Français](README_fr.md) | [Deutsch](README_de.md) | [Русский](README_ru.md) | [Türkçe](README_tr.md) | [Tiếng Việt](README_vi.md)
 
+![RenVerist](../ksu_module/banner.png)
+
 # RenVerist
 
 為搭載聯發科 MT6789（Helio G99）、執行 One UI 9 / Linux 6.12 的三星手機超頻 GPU 與 CPU。這是一個 KernelSU 模組，可直接在 WebUI 調整時脈。
@@ -24,7 +26,7 @@ SoC 與驅動相同，但 DVFS 表、電壓餘量與溫控可能不同，同型�
 1. 從 release 或 CI 下載 `renverist-oc.zip`。
 2. 在 KernelSU 管理器進入 **模組 > 從儲存空間安裝**，選擇該 zip。
 3. 重新開機（使用 temproot 時軟重開即可）。
-4. 開啟模組的 WebUI。
+4. 從 KernelSU Manager 開啟模組的 WebUI。
 
 安裝程式會檢查機型與 One UI 版本，並修補 `.ko` 以符合你的核心。核心變更後開機時會重新修補。
 
@@ -72,7 +74,7 @@ SoC 與驅動相同，但 DVFS 表、電壓餘量與溫控可能不同，同型�
 | `AUTO_GPU`, `AUTO_CPU` | 開機套用哪一部分 |
 | `ADVANCED_PRESETS` | 開機時允許進階時脈 |
 | `GPU_TARGET_KHZ` | GPU 時脈 |
-| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | CPU 時脈，以 50 MHz 取整 |
+| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | CPU 時脈 |
 | `GPU_VOLT_OFFSET_RAW` | GPU 電壓微調 |
 | `CPU_VOLT_OFFSET_RAW` | 小核電壓微調 |
 | `GPU_FAULT_GUARD` | 出現 Mali 錯誤即恢復原廠 |
@@ -81,9 +83,11 @@ SoC 與驅動相同，但 DVFS 表、電壓餘量與溫控可能不同，同型�
 
 ## 電壓
 
-原始單位為 10 uV（`80625` = 806.25 mV）。GPU 與小核依你晶片的表計算，大核維持原廠。
+原始單位為 10 uV（`80625` = 806.25 mV）。
 
-想降壓？每次將 `GPU_VOLT_OFFSET_RAW` 減 625，壓力測試 10-15 分鐘並查看 `dmesg`。出錯就退兩階。測試時保持 `AUTO_APPLY=0`。日常建議用低預設。
+GPU 與小核依你晶片的表計算，大核維持原廠。
+
+想降壓？每次將 `GPU_VOLT_OFFSET_RAW` 減 625，壓力測試 10-15 分鐘並在 `dmesg` 中檢查 Mali 錯誤。出錯就退兩階。測試時保持 `AUTO_APPLY=0`。日常建議用低預設。
 
 ## 診斷與復原
 
@@ -92,10 +96,9 @@ M=/data/adb/modules/renverist-oc
 su -c "sh $M/scripts/verify.sh"
 su -c "tail -n 80 $M/state/load.log"
 su -c "sh $M/scripts/restore_oc.sh"          # add gpu or cpu to restore just one
-su -c "sh $M/scripts/selftest.sh"            # read-only checks
-su -c "sh $M/scripts/selftest.sh apply"      # apply, record, restore
-su -c "sh $M/scripts/selftest.sh watch 60"   # record while something is running
 ```
+
+排查問題時，在管理器中點按模組的 **Action** 按鈕。每項檢查標示為 PASS、WARN 或 FAIL，報告儲存在 `Download/RenVerist/`。回報問題時請附上該檔案。
 
 - 套用成功時 `gpu_oc_result` 與 `cpu_oc_result` 顯示 `OK:`。
 - 開機套用後手機撐不到 180 秒，`AUTO_APPLY` 會設為 `0`。
@@ -126,4 +129,4 @@ make check-clang KDIR=~/OSS/common WORKSPACE=~/OSS
 
 ## 授權
 
-GPL-2.0，見 [`LICENSE`](../LICENSE)。三星核心原始碼在 [Samsung Open Source](https://opensource.samsung.com)。
+GPL-2.0，見 [`LICENSE`](../LICENSE)。三星核心原始碼在 [Samsung Open Source](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F)。

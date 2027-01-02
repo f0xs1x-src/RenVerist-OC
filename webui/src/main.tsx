@@ -5,5 +5,4 @@ import { initTheme } from "./store/theme";
 import "./styles/style.css";
 
 initTheme();
-initLanguage();
-render(<App />, document.getElementById("app")!);
+initLanguage().finally(() => render(<App />, document.getElementById("app")!));

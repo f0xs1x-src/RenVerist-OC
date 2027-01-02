@@ -1,5 +1,7 @@
 [English](README.md) | [Bahasa Indonesia](README_ID.md) | [简体中文](README_zh_CN.md) | [繁體中文](README_zh_TW.md) | [日本語](README_ja.md) | **한국어** | [Español](README_es.md) | [Português (BR)](README_pt_BR.md) | [Français](README_fr.md) | [Deutsch](README_de.md) | [Русский](README_ru.md) | [Türkçe](README_tr.md) | [Tiếng Việt](README_vi.md)
 
+![RenVerist](../ksu_module/banner.png)
+
 # RenVerist
 
 MediaTek MT6789(Helio G99), One UI 9, Linux 6.12 삼성 폰의 GPU와 CPU를 오버클럭하는 KernelSU 모듈입니다. 클럭은 WebUI에서 바로 바꿀 수 있어요.
@@ -24,7 +26,7 @@ SoC와 드라이버는 같지만 DVFS 테이블, 전압 여유, 발열 제어는
 1. release나 CI에서 `renverist-oc.zip`을 받으세요.
 2. KernelSU Manager에서 **모듈 > 저장소에서 설치**로 zip을 선택하세요.
 3. 재부팅하세요(temproot라면 소프트 재부팅도 됩니다).
-4. 모듈의 WebUI를 여세요.
+4. KernelSU Manager에서 모듈의 WebUI를 여세요.
 
 설치 프로그램은 모델과 One UI를 확인하고 `.ko`를 커널에 맞게 패치합니다. 커널이 바뀌면 부팅 때 다시 패치해요.
 
@@ -72,7 +74,7 @@ temproot에서는 업데이트와 삭제 방법이 일반 root와 다릅니다:
 | `AUTO_GPU`, `AUTO_CPU` | 부팅 때 적용할 대상 |
 | `ADVANCED_PRESETS` | 부팅 때 Advanced 클럭 허용 |
 | `GPU_TARGET_KHZ` | GPU 클럭 |
-| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | CPU 클럭(50 MHz 단위) |
+| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | CPU 클럭 |
 | `GPU_VOLT_OFFSET_RAW` | GPU 전압 미세 조정 |
 | `CPU_VOLT_OFFSET_RAW` | little 전압 미세 조정 |
 | `GPU_FAULT_GUARD` | Mali 오류가 나면 순정 복원 |
@@ -81,9 +83,11 @@ temproot에서는 업데이트와 삭제 방법이 일반 root와 다릅니다:
 
 ## 전압
 
-raw 단위는 10 uV(`80625` = 806.25 mV)입니다. GPU와 little은 칩의 자체 테이블로 계산하고 big은 순정 그대로예요.
+raw 단위는 10 uV(`80625` = 806.25 mV)입니다.
 
-언더볼팅은 `GPU_VOLT_OFFSET_RAW`를 625씩 낮추고 10~15분 부하 테스트 후 `dmesg`를 확인하세요. 오류가 나면 두 단계 되돌리세요. 테스트 중에는 `AUTO_APPLY=0`. 평소에는 낮은 프리셋을 권장합니다.
+GPU와 little은 칩의 자체 테이블로 계산하고 big은 순정 그대로예요.
+
+언더볼팅은 `GPU_VOLT_OFFSET_RAW`를 625씩 낮추고 10~15분 부하 테스트 후 `dmesg`에서 Mali 오류를 확인하세요. 오류가 나면 두 단계 되돌리세요. 테스트 중에는 `AUTO_APPLY=0`. 평소에는 낮은 프리셋을 권장합니다.
 
 ## 진단과 복구
 
@@ -92,10 +96,9 @@ M=/data/adb/modules/renverist-oc
 su -c "sh $M/scripts/verify.sh"
 su -c "tail -n 80 $M/state/load.log"
 su -c "sh $M/scripts/restore_oc.sh"          # add gpu or cpu to restore just one
-su -c "sh $M/scripts/selftest.sh"            # read-only checks
-su -c "sh $M/scripts/selftest.sh apply"      # apply, record, restore
-su -c "sh $M/scripts/selftest.sh watch 60"   # record while something is running
 ```
+
+문제를 진단하려면 매니저에서 모듈의 **Action** 버튼을 누르세요. 항목마다 PASS, WARN, FAIL로 표시되고 보고서는 `Download/RenVerist/`에 저장됩니다. 버그 신고에 첨부하세요.
 
 - 성공하면 `gpu_oc_result`와 `cpu_oc_result`에 `OK:`가 표시됩니다.
 - 부팅 적용 후 180초를 버티지 못하면 `AUTO_APPLY`가 `0`이 됩니다.
@@ -126,4 +129,4 @@ GitHub issue나 [@f0xs1xsrc](https://t.me/f0xs1xsrc)로 모델, One UI 빌드, `
 
 ## 라이선스
 
-GPL-2.0, [`LICENSE`](../LICENSE) 참고. 삼성 커널 소스는 [Samsung Open Source](https://opensource.samsung.com)에 있습니다.
+GPL-2.0, [`LICENSE`](../LICENSE) 참고. 삼성 커널 소스는 [Samsung Open Source](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F)에 있습니다.

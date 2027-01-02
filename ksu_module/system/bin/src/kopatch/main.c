@@ -8,7 +8,7 @@ static void print_usage(void) {
     fprintf(stderr,
             "usage: kopatch patch INPUT.ko -o OUTPUT.ko "
             "[--crc-map F] [--module-dir D] [--extra-crcs F] "
-            "[--vermagic R] [--no-vermagic] [--strict] [--prune-missing]\n"
+            "[--vermagic R] [--no-vermagic] [--strict]\n"
             "       kopatch info FILE.ko [KEY]\n");
 }
 
@@ -44,8 +44,6 @@ int main(int argc, char **argv) {
             cfg.no_vermagic = true;
         } else if (strcmp(argv[i], "--strict") == 0) {
             cfg.strict = true;
-        } else if (strcmp(argv[i], "--prune-missing") == 0) {
-            cfg.prune_missing = true;
         } else if (argv[i][0] == '-') {
             fprintf(stderr, "unknown option: %s\n", argv[i]);
             return 1;
@@ -77,12 +75,12 @@ int main(int argc, char **argv) {
         crc_table_load_map(&table, cfg.crc_maps[i]);
     }
 
-    for (int i = 0; i < cfg.module_dir_count; i++) {
-        harvest_directory(&table, cfg.module_dirs[i]);
-    }
-
     for (int i = 0; i < cfg.extra_crc_count; i++) {
         crc_table_load_map(&table, cfg.extra_crcs[i]);
+    }
+
+    for (int i = 0; i < cfg.module_dir_count; i++) {
+        harvest_directory(&table, cfg.module_dirs[i]);
     }
 
     int rc = patch_ko_file(&cfg, &table);

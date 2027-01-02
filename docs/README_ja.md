@@ -1,5 +1,7 @@
 [English](README.md) | [Bahasa Indonesia](README_ID.md) | [简体中文](README_zh_CN.md) | [繁體中文](README_zh_TW.md) | **日本語** | [한국어](README_ko.md) | [Español](README_es.md) | [Português (BR)](README_pt_BR.md) | [Français](README_fr.md) | [Deutsch](README_de.md) | [Русский](README_ru.md) | [Türkçe](README_tr.md) | [Tiếng Việt](README_vi.md)
 
+![RenVerist](../ksu_module/banner.png)
+
 # RenVerist
 
 MediaTek MT6789（Helio G99）、One UI 9、Linux 6.12 の Samsung 端末で GPU と CPU をオーバークロックする KernelSU モジュールです。クロックは WebUI から変えられます。
@@ -24,7 +26,7 @@ SoC とドライバは同じでも、DVFS テーブル、電圧マージン、�
 1. release か CI から `renverist-oc.zip` を入手。
 2. KernelSU Manager の **モジュール > ストレージからインストール** で zip を選択。
 3. 再起動（temproot の場合はソフトリブートでも可）。
-4. モジュールの WebUI を開く。
+4. KernelSU Manager からモジュールの WebUI を開く。
 
 インストーラーは機種と One UI を確認し、`.ko` をカーネルに合わせてパッチします。カーネルが変わると起動時に再パッチします。
 
@@ -72,7 +74,7 @@ temproot では、更新とアンインストールの手順が通常の root �
 | `AUTO_GPU`, `AUTO_CPU` | 起動時に適用する側 |
 | `ADVANCED_PRESETS` | 起動時に Advanced クロックを許可 |
 | `GPU_TARGET_KHZ` | GPU クロック |
-| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | CPU クロック（50 MHz 単位） |
+| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | CPU クロック |
 | `GPU_VOLT_OFFSET_RAW` | GPU 電圧の微調整 |
 | `CPU_VOLT_OFFSET_RAW` | little 電圧の微調整 |
 | `GPU_FAULT_GUARD` | Mali エラーが出たら純正に戻す |
@@ -81,9 +83,11 @@ temproot では、更新とアンインストールの手順が通常の root �
 
 ## 電圧
 
-raw 単位は 10 uV（`80625` = 806.25 mV）。GPU と little はチップ自身のテーブルから計算し、big は純正のままです。
+raw 単位は 10 uV（`80625` = 806.25 mV）。
 
-低電圧化するには `GPU_VOLT_OFFSET_RAW` を 625 ずつ下げ、10〜15 分負荷テストして `dmesg` を確認します。エラーが出たら 2 段戻してください。テスト中は `AUTO_APPLY=0`。普段使いは低いプリセットがおすすめです。
+GPU と little はチップ自身のテーブルから計算し、big は純正のままです。
+
+低電圧化するには `GPU_VOLT_OFFSET_RAW` を 625 ずつ下げ、10〜15 分負荷テストして `dmesg` に Mali のエラーがないか確認します。エラーが出たら 2 段戻してください。テスト中は `AUTO_APPLY=0`。普段使いは低いプリセットがおすすめです。
 
 ## 診断と復旧
 
@@ -92,10 +96,9 @@ M=/data/adb/modules/renverist-oc
 su -c "sh $M/scripts/verify.sh"
 su -c "tail -n 80 $M/state/load.log"
 su -c "sh $M/scripts/restore_oc.sh"          # add gpu or cpu to restore just one
-su -c "sh $M/scripts/selftest.sh"            # read-only checks
-su -c "sh $M/scripts/selftest.sh apply"      # apply, record, restore
-su -c "sh $M/scripts/selftest.sh watch 60"   # record while something is running
 ```
+
+不具合の診断は、マネージャーでモジュールの **Action** を押してください。各項目が PASS / WARN / FAIL で表示され、レポートは `Download/RenVerist/` に保存されます。バグ報告に添付してください。
 
 - 成功すると `gpu_oc_result` と `cpu_oc_result` に `OK:` が出ます。
 - 起動時適用後 180 秒もたないと `AUTO_APPLY` が `0` になります。
@@ -126,4 +129,4 @@ GitHub issue か [@f0xs1xsrc](https://t.me/f0xs1xsrc) へ。機種、One UI ビ�
 
 ## ライセンス
 
-GPL-2.0。[`LICENSE`](../LICENSE) を参照。Samsung のカーネルソースは [Samsung Open Source](https://opensource.samsung.com)。
+GPL-2.0。[`LICENSE`](../LICENSE) を参照。Samsung のカーネルソースは [Samsung Open Source](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F)。

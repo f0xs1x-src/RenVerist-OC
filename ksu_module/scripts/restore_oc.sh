@@ -8,7 +8,6 @@ cfgval() { sed -n "s/^$1=//p" "$OC_CONFIG" 2>/dev/null | tail -n 1; }
 
 rc=0
 fail() { rc=3; echo "ERR: $*"; log "ERR: $*"; }
-
 log() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') [restore] $*" >> "$OC_LOG" 2>/dev/null
 }
@@ -67,7 +66,6 @@ if [ "$do_cpu" = "1" ]; then
     echo 0 > "$OC_PARAMS/cpu_volt_reassert"
     log "CPU: $cres"
     prev_cpu=none
-
     sr="$(cfgval CPU_STATS_REFRESH)"
     if [ "${sr:-1}" = "1" ] && [ -d "$OC_PARAMS" ]; then
         echo 1 > "$OC_PARAMS/cpu_stats_refresh" 2>/dev/null

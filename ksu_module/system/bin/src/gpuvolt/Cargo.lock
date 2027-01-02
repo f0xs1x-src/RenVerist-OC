@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "mtkvolt"
+name = "gpuvolt"
 version = "1.0.0"

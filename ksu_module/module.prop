@@ -4,3 +4,4 @@ version=v1.0.0
 versionCode=100
 author=f0xs1x
 description=GPU and CPU overclock for Samsung MT6789 (Helio G99, Linux kernel 6.12) on One UI 9. Controlled from the WebUI.
+banner=banner.png

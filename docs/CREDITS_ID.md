@@ -2,22 +2,35 @@
 
 # Kredit
 
-Port Samsung MT6789 dari module KernelSU `overclock_mt6789`, lisensi GPL-2.0 (lihat [`LICENSE`](../LICENSE)). Makasih buat semua.
+Ini adalah port Samsung MT6789 dari modul KernelSU `overclock_mt6789`, dibagikan di bawah GPL-2.0 (lihat [`LICENSE`](../LICENSE)). Terima kasih kepada semua pihak di bawah ini.
 
 ## Pembuat
 
-| Pembuat | Kontribusi |
-|---|---|
-| **Anomali1304** and contributors ([Overclock_MT6789](https://github.com/Anomali1304/Overclock_MT6789) (GPL-2.0)) | Module asli untuk POCO M5 |
-| **Lemon UI ROM** ([UltraLemon based](https://github.com/Lemon-UI-Rom/UltraLemon-), [Telegram](https://t.me/lemonuiromupdates)) | Port ke Linux 6.12 |
-| **mylove90** ([UltraLemon](https://github.com/mylove90/UltraLemon), branch `v6.12` (GPL-2.0)) | Paket zip KernelSU, `kopatch`, tes di Galaxy A15 |
-| **f0xs1x-src** ([GitHub](https://github.com/f0xs1x-src/overclock-mt6789), [Telegram](https://t.me/f0xs1xsrc)) | Port Samsung G99: cek multi-model, profil CRC, `vermagic`, voltase per chip, perbaikan WebUI |
+| Pembuat | Kontribusi | Sumber |
+|---|---|---|
+| **Anomali1304** dan kontributor | Modul asli untuk POCO M5 (`rock`, Linux 5.10): pendekatan tabel OPP GPU dan LUT `cpufreq-hw`, rancangan parameter | [Overclock_MT6789](https://github.com/Anomali1304/Overclock_MT6789) (GPL-2.0) |
+| **Lemon UI ROM** | Port modul ke Linux 6.12 | [Berbasis UltraLemon](https://github.com/Lemon-UI-Rom/UltraLemon-), [Telegram](https://t.me/lemonuiromupdates) |
+| **mylove90** | Paket zip KernelSU, `kopatch`, pengujian di Galaxy A15 | [UltraLemon](https://github.com/mylove90/UltraLemon), branch `v6.12` (GPL-2.0) |
+| **f0xs1x-src** | Port Samsung G99 | [GitHub](https://github.com/f0xs1x-src/overclock-mt6789), [Telegram](https://t.me/f0xs1xsrc) |
+
+### Kontribusi port Samsung
+
+- Pemeriksaan perangkat multi-model dan One UI 9
+- Profil CRC kernel dan `extra_crcs.map`
+- Penulisan ulang `vermagic` agar satu `.ko` bisa dipakai lintas model
+- Profil bawaan dan perhitungan voltase per chip
+- Perbaikan, label, dan nilai bawaan WebUI
 
 ## Komponen platform
 
-Samsung (kernel dan source GPLv2), MediaTek (driver MT6789), KernelSU, Android/AOSP.
+- **Samsung:** kernel Galaxy 6.12, modul vendor, dan [source GPLv2](https://opensource.samsung.com)
+- **MediaTek:** driver platform MT6789 (`gpufreq`, GED, `cpufreq-hw`, MFGPLL)
+- **KernelSU:** framework modul dan host WebUI
+- **Android / AOSP:** toolchain, sistem build, dan manifest GKI
 
 ## Pemberitahuan lisensi upstream
+
+Berikut pemberitahuan dari repo upstream:
 
 > This project builds and packages Linux kernel sources and out-of-tree kernel
 > modules, which are themselves licensed GPL-2.0. The build scripts, stage
@@ -31,3 +44,5 @@ Samsung (kernel dan source GPLv2), MediaTek (driver MT6789), KernelSU, Android/A
 > Individual components (the kernel source pulled by `stages/10-download.sh`,
 > KernelSU / KernelSU-Next / ReSukiSU, SUSFS, vendor MediaTek modules) retain
 > their own upstream licenses — see each project's own repository for details.
+
+Repo ini menyertakan teks lengkap GPL-2.0 di [`LICENSE`](../LICENSE), bukan hanya pemberitahuan di atas.

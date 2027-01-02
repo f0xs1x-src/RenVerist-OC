@@ -1,5 +1,7 @@
 [English](README.md) | [Bahasa Indonesia](README_ID.md) | **简体中文** | [繁體中文](README_zh_TW.md) | [日本語](README_ja.md) | [한국어](README_ko.md) | [Español](README_es.md) | [Português (BR)](README_pt_BR.md) | [Français](README_fr.md) | [Deutsch](README_de.md) | [Русский](README_ru.md) | [Türkçe](README_tr.md) | [Tiếng Việt](README_vi.md)
 
+![RenVerist](../ksu_module/banner.png)
+
 # RenVerist
 
 给搭载联发科 MT6789（Helio G99）、运行 One UI 9 / Linux 6.12 的三星手机超频 GPU 和 CPU。它是一个 KernelSU 模块，可以直接在 WebUI 里改频率。
@@ -24,7 +26,7 @@
 1. 从 release 或 CI 下载 `renverist-oc.zip`。
 2. 在 KernelSU 管理器中进入 **模块 > 从存储安装**，选择该 zip。
 3. 重启（如果用 temproot，软重启即可）。
-4. 打开模块的 WebUI。
+4. 在 KernelSU Manager 中打开模块的 WebUI。
 
 安装器会检查机型和 One UI 版本，并给 `.ko` 打补丁以匹配你的内核。内核变化后，开机时会重新打补丁。
 
@@ -72,7 +74,7 @@
 | `AUTO_GPU`, `AUTO_CPU` | 开机应用哪一部分 |
 | `ADVANCED_PRESETS` | 开机时允许高级频率 |
 | `GPU_TARGET_KHZ` | GPU 频率 |
-| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | CPU 频率，按 50 MHz 取整 |
+| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | CPU 频率 |
 | `GPU_VOLT_OFFSET_RAW` | GPU 电压微调 |
 | `CPU_VOLT_OFFSET_RAW` | 小核电压微调 |
 | `GPU_FAULT_GUARD` | 出现 Mali 错误就恢复原厂 |
@@ -81,9 +83,11 @@
 
 ## 电压
 
-原始单位为 10 uV（`80625` = 806.25 mV）。GPU 和小核电压根据你芯片自身的表计算，大核保持原厂。
+原始单位为 10 uV（`80625` = 806.25 mV）。
 
-想给 GPU 降压？每次把 `GPU_VOLT_OFFSET_RAW` 降 625，压力测试 10-15 分钟并查看 `dmesg`。出现错误就回退两档。测试时保持 `AUTO_APPLY=0`。日常建议用低预设。
+GPU 和小核电压根据你芯片自身的表计算，大核保持原厂。
+
+想给 GPU 降压？每次把 `GPU_VOLT_OFFSET_RAW` 降 625，压力测试 10-15 分钟并在 `dmesg` 中检查 Mali 错误。出现错误就回退两档。测试时保持 `AUTO_APPLY=0`。日常建议用低预设。
 
 ## 诊断与恢复
 
@@ -92,10 +96,9 @@ M=/data/adb/modules/renverist-oc
 su -c "sh $M/scripts/verify.sh"
 su -c "tail -n 80 $M/state/load.log"
 su -c "sh $M/scripts/restore_oc.sh"          # add gpu or cpu to restore just one
-su -c "sh $M/scripts/selftest.sh"            # read-only checks
-su -c "sh $M/scripts/selftest.sh apply"      # apply, record, restore
-su -c "sh $M/scripts/selftest.sh watch 60"   # record while something is running
 ```
+
+排查问题时，在管理器中点击模块的 **Action** 按钮。每项检查标记为 PASS、WARN 或 FAIL，报告保存在 `Download/RenVerist/`。反馈问题时请附上该文件。
 
 - 应用成功时 `gpu_oc_result` 和 `cpu_oc_result` 显示 `OK:`。
 - 开机应用后如果手机撑不过 180 秒，`AUTO_APPLY` 会设为 `0`。
@@ -126,4 +129,4 @@ make check-clang KDIR=~/OSS/common WORKSPACE=~/OSS
 
 ## 许可
 
-GPL-2.0，见 [`LICENSE`](../LICENSE)。三星内核源码在 [Samsung Open Source](https://opensource.samsung.com)。
+GPL-2.0，见 [`LICENSE`](../LICENSE)。三星内核源码在 [Samsung Open Source](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F)。

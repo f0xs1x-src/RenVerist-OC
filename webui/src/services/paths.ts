@@ -18,8 +18,8 @@ export const paths = {
   get restoreScript() {
     return `${modDir}/scripts/restore_oc.sh`;
   },
-  get autoVoltScript() {
-    return `${modDir}/system/bin/mtkvolt`;
+  get gpuVolt() {
+    return `${modDir}/system/bin/gpuvolt`;
   },
   get rebootMarker() {
     return `${modDir}/state/reboot_required`;

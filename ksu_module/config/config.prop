@@ -10,9 +10,8 @@ CONFIG_REV=5
 
 AUTO_GPU=0
 # ---- GPU ----
-# Voltage is derived per chip (see system/bin/mtkvolt).
+# Voltage is derived per chip (see system/bin/gpuvolt).
 GPU_TARGET_KHZ=1100000
-GPU_VOLT_AUTO=1
 
 # Fallback voltage, used only if derivation fails (raw, 10 uV).
 GPU_TARGET_VOLT=90000
@@ -40,14 +39,9 @@ CPU_LITTLE_TARGET_KHZ=2100000
 CPU_BIG_TARGET_KHZ=2300000
 CPU_LITTLE_MAX_KHZ=2800000
 CPU_BIG_MAX_KHZ=2550000
-CPU_NOVOLT_LITTLE_MAX_KHZ=2100000
-CPU_NOVOLT_BIG_MAX_KHZ=2300000
 CPU_STEP_KHZ=50000
 CPU_STEP_DELAY_MS=400
 
-CPU_VOLT_FOLLOW=1
-
-CPU_VOLT_AUTO=1
 # 0 = keep the captured stock voltage for big cores.
 CPU_BIG_STOCK_VOLT_RAW=0
 
@@ -66,10 +60,7 @@ CPU_VOLT_OFFSET_RAW=0
 # Voltage safety ceilings.
 CPU_VOLT_MAX_DELTA_RAW=25000
 CPU_VOLT_ABS_MAX_RAW=112000
-# Keep 0: repeated writes can corrupt the LUT.
-CPU_VOLT_REASSERT=0
 # 1 = refresh cpufreq stats so apps see the new clock.
 CPU_STATS_REFRESH=1
 # 1 = also write stock voltage back on restore.
 CPU_RESTORE_VOLT=0
-CPU_VOLT_WRITE_ENABLE=0

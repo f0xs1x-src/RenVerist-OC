@@ -11,7 +11,6 @@ export function StatusTab() {
   const gpuKhz = Number(params.live_gpu_max_khz) || 0;
   const littleKhz = Number(params.live_cpu_little_max_khz) || 0;
   const bigKhz = Number(params.live_cpu_big_max_khz) || 0;
-
   const heroEnv = ready ? (state.live ? t("status.rootOk") : t("status.noRoot")) : t("status.checking");
   const heroState = ready
     ? (state.loaded ? t("status.moduleActive") : t("status.moduleInactive"))

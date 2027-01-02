@@ -3,6 +3,8 @@
 OC_MOD_NAME=overclock_mt6789
 OC_SYS=/sys/module/$OC_MOD_NAME
 OC_PARAMS=$OC_SYS/parameters
+OC_LEGACY_ID=oc_mt6789_g99
+OC_LEGACY_KO=oc_mt6789.ko
 
 oc_is_loaded() {
     grep -q "^$OC_MOD_NAME " /proc/modules 2>/dev/null
@@ -51,7 +53,6 @@ OC_CONFIG="${MODDIR:-.}/config/config.prop"
 oc_state_init() { mkdir -p "$OC_STATE_DIR" 2>/dev/null; }
 OC_KOPATCH="${MODDIR:-.}/system/bin/kopatch"
 OC_LOCKDIR="${OC_STATE_DIR}/apply.lock"
-# One apply/restore at a time.
 oc_lock_acquire() {
     _n=0
     while ! mkdir "$OC_LOCKDIR" 2>/dev/null; do

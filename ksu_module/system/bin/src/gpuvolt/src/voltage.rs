@@ -7,7 +7,6 @@ pub const REF_FREQ: i64 = 1_003_000;
 pub const REF_SIGNED_VOLT: i64 = 85_625;
 pub const ANCHOR_1100_VOLT: i64 = 90_000;
 pub const BASE_KHZ: i64 = 1_100_000;
-
 pub const STEP_VOLT: i64 = 5_000;
 pub const MIN_VOLT: i64 = 80_000;
 pub const MAX_VOLT: i64 = 115_000;

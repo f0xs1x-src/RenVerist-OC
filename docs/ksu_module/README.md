@@ -2,7 +2,7 @@
 
 # Module internals
 
-What's inside the KernelSU module. The bundled `overclock_mt6789.ko` ships unpatched and gets patched right on your phone. For how to use it, check the [main README](../README.md).
+The contents of the KernelSU module. The bundled `overclock_mt6789.ko` is shipped unpatched and is patched on the phone. For usage, see the [main README](../README.md).
 
 ## Layout
 
@@ -13,24 +13,24 @@ What's inside the KernelSU module. The bundled `overclock_mt6789.ko` ships unpat
 | `uninstall.sh` | Restores stock and cleans up the module files |
 | `scripts/apply_oc.sh` | Applies the GPU/CPU profile |
 | `scripts/restore_oc.sh` | Puts stock clocks back |
-| `system/bin/mtkvolt` | Works out the GPU voltage (built from Rust in `system/bin/src/mtkvolt` with Cargo) |
+| `system/bin/gpuvolt` | Works out the GPU voltage (built from Rust in `system/bin/src/gpuvolt` with Cargo) |
 | `scripts/oc_lib.sh` | Shared variables and helpers |
-| `scripts/verify.sh`, `selftest.sh`, `cpu_diag.sh` | Diagnostics |
+| `action.sh`, `scripts/verify.sh`, `cpu_diag.sh` | Diagnostics |
 | `config/config.prop` | Clocks, voltage and boot settings |
 | `config/device_profile.prop` | Allowed models and One UI version |
-| `config/extra_crcs.map` | CRCs that vendor modules don't have |
+| `config/extra_crcs.map` | Fallback CRCs for symbols no device module imports |
 | `system/bin/kopatch` | Patches CRCs and `vermagic` |
-| `system/bin/src/` | Source for `kopatch` and `mtkvolt`, not shipped |
+| `system/bin/src/` | Source for `kopatch` and `gpuvolt`, not shipped |
 | `webroot/` | Built WebUI |
 | `state/` | Runtime state and logs |
 
 ## Installation
 
 1. Checks your model and One UI major version. If `EXPECTED_MODELS` is missing or empty, the device is rejected.
-2. Collects symbol CRCs from `/vendor/lib/modules` and `/vendor_dlkm/lib/modules`, plus `extra_crcs.map`.
-3. Patches the CRCs and rewrites `vermagic` to match `uname -r`. Symbols without a CRC get resolved by name (`--prune-missing`).
-4. Deals with older builds: unloads them if it can (otherwise asks you to reboot), disables duplicate module folders and removes stray copies.
-5. Brings over settings from your old `config.prop`. Safety ceilings are never carried over.
+2. Collects symbol CRCs from `/system_dlkm/lib/modules`, `/vendor/lib/modules` and `/vendor_dlkm/lib/modules`. `extra_crcs.map` only fills the gaps.
+3. Patches the CRCs and rewrites `vermagic` to match `uname -r`. Installation stops if any symbol has no CRC.
+4. Handles older builds: unloads them if it can (otherwise asks you to reboot), disables duplicate module folders and removes stray copies.
+5. Carries over your own choices from the old `config.prop` (clocks, boot switches, voltage trim). Steps and safety limits always come from the new file.
 
 ## Boot
 
@@ -44,9 +44,9 @@ With `ADVANCED_PRESETS=0`, a boot apply that finds an Advanced clock falls back 
 ## How applying works
 
 - GPU clocks ramp up in 100 MHz steps and land on the exact target.
-- CPU targets are rounded down to 50 MHz. Each step writes the clock and little cluster voltage together, then turns the voltage writer off.
+- CPU clocks ramp up in 50 MHz steps and land on the exact target. Each step writes the clock and little cluster voltage together, then turns the voltage writer off.
 - Hard ceilings are enforced for the GPU and both CPU clusters.
-- `applied_state` is tied to the loaded module, so nothing gets written twice for no reason.
+- `applied_state` is tied to the loaded module, so the same values are not written twice.
 
 ## Manual use
 
@@ -59,4 +59,4 @@ su -c "sh $M/scripts/restore_oc.sh"
 
 ## Compatibility
 
-A patched CRC doesn't mean the kernel struct layouts match. A different kernel build can still crash your phone, so keep a way to recover.
+A patched CRC doesn't mean the kernel struct layouts match. A different kernel build can still crash the phone, so keep a recovery method ready.

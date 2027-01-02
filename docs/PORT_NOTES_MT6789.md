@@ -2,16 +2,17 @@
 
 # Engineering notes: Samsung MT6789 (One UI 9 / Linux 6.12)
 
-How things work under the hood. For usage, see [`README.md`](README.md).
+This document describes the internal workings. For usage, see [`README.md`](README.md).
 
 ## One `.ko` for several models
 
-The same `overclock_mt6789.ko` covers every supported model because it gets adjusted on the phone itself:
+The same `overclock_mt6789.ko` covers every supported model because it is adjusted on the phone:
 
 - Drivers (`cpufreq-hw`, `gpufreq`, `fhctl`, GED) are found by symbol name, not fixed addresses.
 - `kopatch` rewrites `vermagic` to match the phone's `uname -r`.
-- CRCs come from the phone's vendor modules. Anything missing there comes from `config/extra_crcs.map`.
-- Whatever is still missing gets resolved by name (`--prune-missing`).
+- CRCs come from the modules on the phone. `config/extra_crcs.map` fills the gaps.
+- If a CRC is still missing, patching fails instead of skipping the check.
+- The module has both the basic and the extended version table, so `kopatch` reports each imported symbol twice (67 symbols, 134 entries).
 
 Things that can differ per device: DVFS/OPP tables, AVS, power table and thermal policy. `patch_em_table()` only changes the top state's frequency (not `power`/`cost`) and doesn't restore it on unload.
 
@@ -36,7 +37,7 @@ V(target) = base + ceil((target - 1.1 GHz) * step / 100 MHz)
 - Row 0 is skipped because a live OC overwrites it.
 - The step follows the chip's curve, with a lower and upper limit.
 - The result is rounded up to the PMIC step (625 raw, 1 raw = 10 uV).
-- No runtime table? It falls back to the stock snapshot against the vendor anchors.
+- Without a runtime table, it falls back to the stock snapshot against the vendor anchors.
 
 ## CPU
 
@@ -66,7 +67,7 @@ cat $P/cpu_limits   # qos_max_agg < target = something else is capping; lut0 != 
 cat $P/oc_status    # qos=1 = QoS mode is on
 ```
 
-If both look fine and the cluster still drops, the limit is in firmware. Include the `cpu_limits` output and `dmesg | grep overclock_mt6789` in your report.
+If both look normal and the cluster still drops, the limit is in firmware. Include the `cpu_limits` output and `dmesg | grep overclock_mt6789` in your report.
 
 ## Temproot
 

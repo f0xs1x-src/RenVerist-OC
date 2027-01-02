@@ -102,17 +102,17 @@ jobs:
           rm -f /tmp/ndk.zip
           df -h /
 
-      - name: Build native ARM64 helpers (kopatch C, mtkvolt Rust)
+      - name: Build native ARM64 helpers (kopatch C, gpuvolt Rust)
         working-directory: overclock_mt6789/ksu_module/system/bin
         run: |
           NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           rustup target add aarch64-linux-android
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android29-clang"
-          make kopatch CC="$NDK_BIN/aarch64-linux-android29-clang"
-          make mtkvolt
-          file kopatch mtkvolt
+          make -C src kopatch CC="$NDK_BIN/aarch64-linux-android29-clang"
+          make -C src gpuvolt
+          file kopatch gpuvolt
           readelf -h kopatch | grep -E 'Class:|Machine:'
-          readelf -h mtkvolt | grep -E 'Class:|Machine:'
+          readelf -h gpuvolt | grep -E 'Class:|Machine:'
 
       - name: Install repo tool
         run: |
@@ -224,7 +224,7 @@ jobs:
         run: |
           STAGE=$(mktemp -d)
           cp -r ksu_module/. "$STAGE"/
-          rm -rf "$STAGE"/webroot "$STAGE"/system/bin/src "$STAGE"/system/bin/Makefile
+          rm -rf "$STAGE"/webroot "$STAGE"/system/bin/src
           mkdir -p "$STAGE"/webroot
           cp -r webui/dist/. "$STAGE"/webroot/
           test -f "$STAGE"/webroot/index.html
@@ -234,11 +234,10 @@ jobs:
             exit 1
           fi
           cp overclock_mt6789.ko "$STAGE"/overclock_mt6789.ko
-          chmod 0755 "$STAGE"/system/bin/kopatch "$STAGE"/system/bin/mtkvolt
+          chmod 0755 "$STAGE"/system/bin/kopatch "$STAGE"/system/bin/gpuvolt
           test -x "$STAGE"/system/bin/kopatch
-          test -x "$STAGE"/system/bin/mtkvolt
+          test -x "$STAGE"/system/bin/gpuvolt
           test ! -e "$STAGE"/system/bin/src
-          test ! -e "$STAGE"/system/bin/Makefile
           make -s print-build-id > "$STAGE"/build_id
           cat "$STAGE"/build_id
 
@@ -247,15 +246,15 @@ jobs:
           sed -i "s/^version=.*/version=${BASE_VER}-${SHORT_SHA}/" "$STAGE"/module.prop
           sed -i "s/^versionCode=.*/versionCode=${GITHUB_RUN_NUMBER}/" "$STAGE"/module.prop
           cat "$STAGE"/module.prop
-          chmod 0755 "$STAGE"/system/bin/kopatch "$STAGE"/system/bin/mtkvolt \
+          chmod 0755 "$STAGE"/system/bin/kopatch "$STAGE"/system/bin/gpuvolt \
             "$STAGE"/customize.sh "$STAGE"/service.sh \
             "$STAGE"/uninstall.sh "$STAGE"/scripts/oc_lib.sh \
             "$STAGE"/scripts/apply_oc.sh "$STAGE"/scripts/restore_oc.sh \
-            "$STAGE"/scripts/verify.sh "$STAGE"/scripts/selftest.sh
+            "$STAGE"/scripts/verify.sh "$STAGE"/action.sh
 
           ( cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/overclock_mt6789/renverist-oc.zip" . -x ".*" )
           echo "Verifying the zip actually stored the executable bits:"
-          python3 -c "import zipfile,sys; z=zipfile.ZipFile('renverist-oc.zip'); ms=[(n,(z.getinfo(n).external_attr>>16)&0o777) for n in ('system/bin/kopatch','system/bin/mtkvolt')]; print('bin modes in zip:', [(n,oct(m)) for n,m in ms]); sys.exit(0 if all(m&0o111 for _,m in ms) else 1)"
+          python3 -c "import zipfile,sys; z=zipfile.ZipFile('renverist-oc.zip'); ms=[(n,(z.getinfo(n).external_attr>>16)&0o777) for n in ('system/bin/kopatch','system/bin/gpuvolt')]; print('bin modes in zip:', [(n,oct(m)) for n,m in ms]); sys.exit(0 if all(m&0o111 for _,m in ms) else 1)"
 
       - name: Upload KernelSU module artifact
         uses: actions/upload-artifact@v6

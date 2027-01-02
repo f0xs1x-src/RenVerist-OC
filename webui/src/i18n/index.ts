@@ -1,4 +1,5 @@
 import { useStore } from "../hooks/useStore";
+import { runShell } from "../services/bridge";
 import { createStore } from "../utils/createStore";
 import { lsGet, lsSet } from "../utils/storage";
 import en from "./locales/en.json";
@@ -70,37 +71,52 @@ const LOCALES: Record<LangCode, Record<TranslationKey, string>> = {
 };
 
 export const LANGUAGE_KEY = "oc_lang";
-
 export const languageStore = createStore<{ lang: LangCode }>({ lang: "en" });
 
 function isLangCode(value: string | null): value is LangCode {
   return Boolean(value) && Object.prototype.hasOwnProperty.call(LOCALES, value);
 }
 
-function detectLang(): LangCode {
-  const saved = lsGet(LANGUAGE_KEY);
-  if (isLangCode(saved)) return saved;
-  const nav = typeof navigator !== "undefined" ? navigator.language || "en" : "en";
-  const low = nav.toLowerCase();
-  if (low.startsWith("zh")) {
-    return /(tw|hk|mo|hant)/i.test(low) ? "zh_TW" : "zh_CN";
+function matchLang(locale: string): LangCode {
+  const tags = locale.toLowerCase().replace(/_/g, "-").split("-");
+  const base = tags[0] === "in" ? "id" : tags[0];
+  if (base === "zh") {
+    if (tags.includes("hans")) return "zh_CN";
+    return tags.some((tag) => ["hant", "tw", "hk", "mo"].includes(tag)) ? "zh_TW" : "zh_CN";
   }
-  if (low.startsWith("pt")) return "pt_BR";
-  const base = low.split("-")[0];
-  return isLangCode(base) ? (base as LangCode) : "en";
+  if (base === "pt") return "pt_BR";
+  return isLangCode(base) ? base : "en";
 }
 
-export function initLanguage(): void {
-  const lang = detectLang();
+async function systemLocale(): Promise<string> {
+  const result = await runShell(
+    'v=$(getprop persist.sys.locale); echo "${v:-$(getprop ro.product.locale)}"',
+    1500
+  );
+  return result.e === 0 ? result.o.trim() : "";
+}
+
+function showLanguage(lang: LangCode): void {
   languageStore.set({ lang });
   document.documentElement.lang = lang.replace("_", "-");
+}
+
+export async function initLanguage(): Promise<void> {
+  const saved = lsGet(LANGUAGE_KEY);
+  if (isLangCode(saved)) {
+    showLanguage(saved);
+    return;
+  }
+  const system = await systemLocale();
+  const lang = matchLang(system || navigator.language || "en");
+  showLanguage(lang);
+  if (system) lsSet(LANGUAGE_KEY, lang);
 }
 
 export function setLanguage(lang: LangCode): void {
   if (!isLangCode(lang)) return;
-  languageStore.set({ lang });
+  showLanguage(lang);
   lsSet(LANGUAGE_KEY, lang);
-  document.documentElement.lang = lang.replace("_", "-");
 }
 
 export function t(key: TranslationKey, vars?: Record<string, string | number>): string {

@@ -42,7 +42,7 @@ export function restoreOc(kind: "gpu" | "cpu"): Promise<ShellResult> {
 }
 
 export async function gpuAutoVolt(khz: number): Promise<GpuAutoResult> {
-  const r = await runShell(`'${paths.autoVoltScript}' ${khz} explain 2>&1`);
+  const r = await runShell(`'${paths.gpuVolt}' --freq ${khz} --explain 2>&1`);
   const lines = (r.o || "")
     .split("\n")
     .map((line) => line.trim())

@@ -5,19 +5,16 @@ export const MODULE_ID = "renverist-oc";
 export const MODULES_ROOT = "/data/adb/modules";
 export const PARAMS_PATH = "/sys/module/overclock_mt6789/parameters";
 export const TAB_ORDER = ["tab-status", "tab-oc", "tab-settings"] as const;
-
-export const LINKS = {
-  repo: "https://github.com/f0xs1x-src/RenVerist-OC",
-} as const;
-
 export const GPU_MIN_KHZ = 1000000;
 export const GPU_BASE_MAX_KHZ = 1600000;
 export const GPU_MAX_KHZ = 1700000;
 export const THEME_KEY = "oc_theme";
 export const ACCENT_KEY = "oc_accent";
 export const ADVANCED_PRESETS_KEY = "oc_advanced_presets";
-
 export const THEMES: ThemeMode[] = ["light", "dark", "system"];
+export const LINKS = {
+  repo: "https://github.com/f0xs1x-src/RenVerist-OC",
+} as const;
 
 export const OC_CLOCK_TABLE = {
   gpu: {

@@ -1,5 +1,7 @@
 [English](README.md) | [Bahasa Indonesia](README_ID.md) | [简体中文](README_zh_CN.md) | [繁體中文](README_zh_TW.md) | [日本語](README_ja.md) | [한국어](README_ko.md) | **Español** | [Português (BR)](README_pt_BR.md) | [Français](README_fr.md) | [Deutsch](README_de.md) | [Русский](README_ru.md) | [Türkçe](README_tr.md) | [Tiếng Việt](README_vi.md)
 
+![RenVerist](../ksu_module/banner.png)
+
 # RenVerist
 
 Overclock de GPU y CPU para móviles Samsung con MediaTek MT6789 (Helio G99), One UI 9 y Linux 6.12. Es un módulo de KernelSU y cambias las frecuencias desde su WebUI.
@@ -24,7 +26,7 @@ Comparten SoC y drivers, pero las tablas DVFS, los márgenes de voltaje y la tem
 1. Descarga `renverist-oc.zip` de un release o de CI.
 2. En KernelSU Manager, entra en **Módulos > Instalar desde almacenamiento** y elige el zip.
 3. Reinicia (con temproot basta un reinicio suave).
-4. Abre la WebUI del módulo.
+4. Abre la WebUI del módulo desde KernelSU Manager.
 
 El instalador revisa tu modelo y One UI y parchea el `.ko` para tu kernel. Si el kernel cambia, lo vuelve a parchear al arrancar.
 
@@ -72,7 +74,7 @@ Los ajustes están en `config/config.prop` (normalmente en `/data/adb/modules/re
 | `AUTO_GPU`, `AUTO_CPU` | Qué se aplica al arrancar |
 | `ADVANCED_PRESETS` | Permite frecuencias Advanced al arrancar |
 | `GPU_TARGET_KHZ` | Frecuencia de GPU |
-| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | Frecuencias de CPU, en pasos de 50 MHz |
+| `CPU_LITTLE_TARGET_KHZ`, `CPU_BIG_TARGET_KHZ` | Frecuencias de CPU |
 | `GPU_VOLT_OFFSET_RAW` | Ajuste de voltaje GPU |
 | `CPU_VOLT_OFFSET_RAW` | Ajuste de voltaje little |
 | `GPU_FAULT_GUARD` | Vuelve a stock si hay fallos de Mali |
@@ -81,9 +83,11 @@ Los modelos permitidos y el chequeo de One UI van en `config/device_profile.prop
 
 ## Voltaje
 
-La unidad raw es 10 uV (`80625` = 806.25 mV). GPU y little se calculan con las tablas de tu chip; big se queda en stock.
+La unidad raw es 10 uV (`80625` = 806.25 mV).
 
-¿Undervolt de GPU? Baja `GPU_VOLT_OFFSET_RAW` de 625 en 625, prueba 10-15 minutos y mira `dmesg`. Si hay fallo, retrocede dos pasos. Usa `AUTO_APPLY=0` mientras pruebas. Para diario, presets bajos.
+GPU y little se calculan con las tablas de tu chip; big se queda en stock.
+
+¿Undervolt de GPU? Baja `GPU_VOLT_OFFSET_RAW` de 625 en 625, prueba 10-15 minutos y busca fallos de Mali en `dmesg`. Si hay fallo, retrocede dos pasos. Usa `AUTO_APPLY=0` mientras pruebas. Para diario, presets bajos.
 
 ## Diagnóstico y recuperación
 
@@ -92,10 +96,9 @@ M=/data/adb/modules/renverist-oc
 su -c "sh $M/scripts/verify.sh"
 su -c "tail -n 80 $M/state/load.log"
 su -c "sh $M/scripts/restore_oc.sh"          # add gpu or cpu to restore just one
-su -c "sh $M/scripts/selftest.sh"            # read-only checks
-su -c "sh $M/scripts/selftest.sh apply"      # apply, record, restore
-su -c "sh $M/scripts/selftest.sh watch 60"   # record while something is running
 ```
+
+Para diagnosticar, pulsa **Action** en el módulo desde tu gestor. Cada comprobación se marca como PASS, WARN o FAIL y el informe se guarda en `Download/RenVerist/`. Adjúntalo al reportar un error.
 
 - Un apply correcto muestra `OK:` en `gpu_oc_result` y `cpu_oc_result`.
 - Si el móvil no aguanta 180 segundos tras el apply de arranque, `AUTO_APPLY` pasa a `0`.
@@ -126,4 +129,4 @@ Abre un issue o escribe a [@f0xs1xsrc](https://t.me/f0xs1xsrc) con modelo, build
 
 ## Licencia
 
-GPL-2.0, ver [`LICENSE`](../LICENSE). Fuentes del kernel en [Samsung Open Source](https://opensource.samsung.com).
+GPL-2.0, ver [`LICENSE`](../LICENSE). Fuentes del kernel en [Samsung Open Source](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F).

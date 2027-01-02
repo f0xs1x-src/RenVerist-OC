@@ -2,7 +2,7 @@
 
 # Credits
 
-This is the Samsung MT6789 port of the `overclock_mt6789` KernelSU module, shared under GPL-2.0 (see [`LICENSE`](../LICENSE)). Big thanks to everyone below.
+This is the Samsung MT6789 port of the `overclock_mt6789` KernelSU module, shared under GPL-2.0 (see [`LICENSE`](../LICENSE)). Thank you to everyone listed below.
 
 ## Authors
 

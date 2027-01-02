@@ -25,7 +25,6 @@ export function usePager({
   const tabRef = useRef(activeTab);
   tabRef.current = activeTab;
   const mountedRef = useRef(false);
-
   const syncNavThumb = useCallback(
     (idx: number) => {
       const nav = navRef.current;
