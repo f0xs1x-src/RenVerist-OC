@@ -89,7 +89,7 @@ jobs:
             bc bison flex libssl-dev libelf-dev libdw-dev libncurses-dev \
             dwarves lz4 zstd cpio rsync python3 binutils unzip
 
-      - name: Install Android NDK r27c (direct download)
+      - name: Install Android NDK r27c
         run: |
           curl -sSL -o /tmp/ndk.zip \
             https://dl.google.com/android/repository/android-ndk-r27c-linux.zip
@@ -102,7 +102,7 @@ jobs:
           rm -f /tmp/ndk.zip
           df -h /
 
-      - name: Build native ARM64 helpers (kopatch C, gpuvolt Rust)
+      - name: Build native ARM64 helpers
         working-directory: overclock_mt6789/ksu_module/system/bin
         run: |
           NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -154,7 +154,7 @@ jobs:
           echo "PATH=$CLANG_DIR/bin:$PATH" >> "$GITHUB_ENV"
           "$CLANG_DIR/bin/clang" --version | head -1
 
-      - name: Configure kernel from the phone's config
+      - name: Configure kernel from the phone config
         run: |
           cd ~/OSS/common
           cp "$GITHUB_WORKSPACE/overclock_mt6789/$KERNEL_CONFIG" .config
@@ -175,7 +175,7 @@ jobs:
             grep -P "\t$s\t" Module.symvers || echo "::warning::$s missing from Module.symvers"
           done
 
-      - name: Force vermagic release to the phone's uname -r
+      - name: Force vermagic release to the phone uname -r
         run: |
           cd ~/OSS/common
           echo "Tree built as: $(cat include/config/kernel.release)"
@@ -219,7 +219,7 @@ jobs:
             overclock_mt6789/overclock_mt6789.ko
             overclock_mt6789/build-info.txt
 
-      - name: Package KernelSU module (flashable zip)
+      - name: Package KernelSU module
         working-directory: overclock_mt6789
         run: |
           STAGE=$(mktemp -d)
