@@ -71,6 +71,8 @@ const LOCALES: Record<LangCode, Record<TranslationKey, string>> = {
 };
 
 export const LANGUAGE_KEY = "oc_lang";
+const LANGUAGE_REV_KEY = "oc_lang_rev";
+const LANGUAGE_REV = "2";
 export const languageStore = createStore<{ lang: LangCode }>({ lang: "en" });
 
 function isLangCode(value: string | null): value is LangCode {
@@ -88,12 +90,21 @@ function matchLang(locale: string): LangCode {
   return isLangCode(base) ? base : "en";
 }
 
+const LOCALE_CMD = [
+  "v=$(settings get system system_locales 2>/dev/null)",
+  'v=${v%%,*}; [ "$v" = null ] && v=',
+  "v=${v:-$(getprop persist.sys.locale)}",
+  'echo "${v:-$(getprop ro.product.locale)}"',
+].join("; ");
+
 async function systemLocale(): Promise<string> {
-  const result = await runShell(
-    'v=$(getprop persist.sys.locale); echo "${v:-$(getprop ro.product.locale)}"',
-    1500
-  );
+  const result = await runShell(LOCALE_CMD, 4000);
   return result.e === 0 ? result.o.trim() : "";
+}
+
+function saveLanguage(lang: LangCode): void {
+  lsSet(LANGUAGE_KEY, lang);
+  lsSet(LANGUAGE_REV_KEY, LANGUAGE_REV);
 }
 
 function showLanguage(lang: LangCode): void {
@@ -103,20 +114,21 @@ function showLanguage(lang: LangCode): void {
 
 export async function initLanguage(): Promise<void> {
   const saved = lsGet(LANGUAGE_KEY);
-  if (isLangCode(saved)) {
+  const stale = saved === "en" && lsGet(LANGUAGE_REV_KEY) !== LANGUAGE_REV;
+  if (isLangCode(saved) && !stale) {
     showLanguage(saved);
     return;
   }
   const system = await systemLocale();
   const lang = matchLang(system || navigator.language || "en");
   showLanguage(lang);
-  if (system) lsSet(LANGUAGE_KEY, lang);
+  if (system) saveLanguage(lang);
 }
 
 export function setLanguage(lang: LangCode): void {
   if (!isLangCode(lang)) return;
   showLanguage(lang);
-  lsSet(LANGUAGE_KEY, lang);
+  saveLanguage(lang);
 }
 
 export function t(key: TranslationKey, vars?: Record<string, string | number>): string {

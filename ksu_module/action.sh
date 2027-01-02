@@ -38,13 +38,6 @@ now_cs() {
     echo $((i * 100 + f))
 }
 
-rd() { [ -r "$1" ] && cat "$1" 2>/dev/null; }
-rep_cpu() {
-    _v="$(rd "$OC_PARAMS/$1")"
-    case "$_v" in ''|*[!0-9]*|4294967295) return 1 ;; esac
-    echo "$_v"
-}
-
 guard_pid() {
     for d in /proc/[0-9]*; do
         read -r c 2>/dev/null < "$d/comm" || continue
@@ -76,14 +69,14 @@ check_device() {
 check_files() {
     sec "Files"
     bad=0
-    for f in module.prop banner.png action.sh customize.sh service.sh uninstall.sh \
+    for f in module.prop banner.png action.sh service.sh uninstall.sh \
              config/config.prop config/device_profile.prop config/extra_crcs.map \
              scripts/oc_lib.sh scripts/apply_oc.sh scripts/restore_oc.sh scripts/verify.sh \
              system/bin/gpuvolt system/bin/kopatch webroot/index.html overclock_mt6789.ko; do
         [ -e "$MODDIR/$f" ] || { fail "missing: $f"; bad=1; }
     done
-    for f in action.sh customize.sh service.sh uninstall.sh scripts/*.sh; do
-        sh -n "$MODDIR/$f" 2>/dev/null || { [ -e "$MODDIR/$f" ] && fail "syntax error: $f"; bad=1; }
+    for f in "$MODDIR"/*.sh "$MODDIR"/scripts/*.sh; do
+        sh -n "$f" 2>/dev/null || { fail "syntax error: ${f#"$MODDIR"/}"; bad=1; }
     done
     for f in system/bin/gpuvolt system/bin/kopatch; do
         [ ! -e "$MODDIR/$f" ] || [ -x "$MODDIR/$f" ] || { fail "not executable: $f"; bad=1; }
@@ -113,7 +106,8 @@ check_boot() {
     else
         fail ".ko patched for '${flashed:-none}', not this kernel"
     fi
-    "$OC_KOPATCH" info "$MODDIR/overclock_mt6789.ko" 2>&1 | dump "kopatch info"
+    "$OC_KOPATCH" info "$MODDIR/overclock_mt6789.ko" 2>&1 |
+        grep -E '^(version|scmversion|vermagic)=' | dump "kopatch info"
     n="$(rd "$OC_STATE_DIR/boot_attempts")"
     case "$n" in
         ''|*[!0-9]*|0) pass "no failed load attempts" ;;
@@ -221,13 +215,12 @@ check_autovolt() {
     done
     [ "$shape" = 1 ] && pass "derived voltages in range and on the 625 raw step" || fail "derived GPU voltage out of range or off-step"
     [ "$mono" = 1 ] && pass "derived GPU voltage is monotonic" || fail "derived GPU voltage not monotonic"
-    r="$("$MODDIR/system/bin/gpuvolt" --freq 1700000 2>&1 | tr '\n' ' ')"
+    r="$("$MODDIR/system/bin/gpuvolt" --freq 1700000 2>&1)"
     case "$r" in ''|ERR:*|*[!0-9]*) fail "1.7 GHz should return a raw voltage: $r" ;; *) pass "1.7 GHz accepted ($r raw)" ;; esac
     r="$("$MODDIR/system/bin/gpuvolt" --freq 1800000 --explain 2>&1 | tr '\n' ' ')"
     case "$r" in ERR:*) pass "1.8 GHz refused: $r" ;; *) fail "1.8 GHz should be refused: $r" ;; esac
     r="$("$MODDIR/system/bin/gpuvolt" --freq 999999 --explain 2>&1 | tr '\n' ' ')"
     case "$r" in ERR:*) pass "below 1.0 GHz refused: $r" ;; *) fail "below 1.0 GHz should be refused: $r" ;; esac
-    flush
 }
 
 check_guardian() {
@@ -252,11 +245,14 @@ check_guardian() {
         if [ "$rate10" -ge 20 ] && [ "$rate10" -le 80 ]; then pass "active wake-up rate as expected"
         else warn "active rate outside 2-8/s"; fi
     fi
-    flush
 }
 
 check_drift() {
     sec "Drift recovery (does the guardian re-pin policy max?)"
+    if [ "$(rd "$OC_PARAMS/cpu_guard_force_max")" != 1 ]; then
+        info "skipped: CPU_GUARD_FORCE_MAX=0 leaves userspace limits alone"
+        return
+    fi
     lc="$(rep_cpu cpu_little_rep_cpu)" || { warn "module has no CPU policy mapping; drift test skipped"; return; }
     p=/sys/devices/system/cpu/cpufreq/policy$lc
     if ! oc_active; then info "CPU overclock not active, skipped"; return; fi
@@ -277,7 +273,6 @@ check_drift() {
     fi
     echo "$orig" > $p/scaling_max_freq 2>/dev/null
     note "scaling_max_freq now $(rd $p/scaling_max_freq)"
-    flush
 }
 
 check_logs() {
@@ -289,7 +284,7 @@ check_logs() {
     [ "$n" = 0 ] && pass "no GPU faults" || warn "GPU fault or reset lines: $n"
     n="$(echo "$log" | grep -cE 'Kernel panic|Internal error: Oops|BUG: ')"
     [ "$n" = 0 ] && pass "no kernel crash lines" || fail "kernel crash lines: $n"
-    echo "$log" | grep -iE 'overclock_mt6789|mali|gpufreq|cpufreq|mcupm|panic|Oops|BUG:|fault' | tail -n 80 | dump "dmesg"
+    echo "$log" | grep -iE 'overclock_mt6789|mali|gpufreq|cpufreq|mcupm|panic|Oops|BUG:|(^|[^a-z])fault' | tail -n 80 | dump "dmesg"
     for f in /sys/fs/pstore/console-ramoops*; do
         [ -r "$f" ] && grep -iE 'overclock_mt6789|panic|Oops|BUG:' "$f" | tail -n 40 | dump "previous boot: ${f##*/}"
     done
